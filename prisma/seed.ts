@@ -5,14 +5,26 @@
  * Jalankan: npx tsx prisma/seed.ts   (atau: npm run db:seed)
  * Idempoten: akun di-upsert berdasarkan NIM/NIP; data lowongan & pendaftaran demo dibuat ulang.
  */
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PrismaClient, RoleCode } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
-const prisma = new PrismaClient();
+// Muat .env.local lalu .env secara aman (prioritas .env.local mengikuti Next.js; tidak menimpa env sistem/CI).
+if (typeof process.loadEnvFile === "function") {
+  for (const file of [".env.local", ".env"]) {
+    if (existsSync(file)) {
+      try {
+        process.loadEnvFile(file);
+      } catch {
+        // Abaikan bila berkas env tidak terbaca
+      }
+    }
+  }
+}
 
-const UPLOAD_ROOT = path.resolve(process.cwd(), process.env.UPLOAD_DIR ?? "./storage/uploads");
+const prisma = new PrismaClient();
 
 /** Buat PDF satu halaman sederhana (valid) berisi beberapa baris teks — untuk berkas demo. */
 function buildDemoPdf(lines: string[]): Buffer {
@@ -39,13 +51,11 @@ function buildDemoPdf(lines: string[]): Buffer {
 }
 
 async function writeDemoPdf(key: string, lines: string[]) {
-  const target = path.join(UPLOAD_ROOT, key);
-  await mkdir(path.dirname(target), { recursive: true });
-  await writeFile(target, buildDemoPdf(lines));
-  return key;
+  const { saveUploadAtKey } = await import("../src/lib/storage");
+  return saveUploadAtKey(key, buildDemoPdf(lines), "pdf");
 }
 
-const DEFAULT_PASSWORD = "password123";
+const DEFAULT_PASSWORD = process.env.SEED_DEFAULT_PASSWORD?.trim() || "password123";
 
 type SeedUser = {
   nimNip: string;
@@ -280,6 +290,46 @@ async function seedResearchData(ids: Map<string, string>) {
   // Payload & sidik jari mengikuti format src/lib/coordinator.ts agar status "Tersinkron" terbaca benar.
   const { participantFingerprint } = await import("../src/lib/simpelmas-fingerprint");
   const { academicPeriod, toDateInputValue } = await import("../src/lib/format");
+  const { createHash, createHmac } = await import("node:crypto");
+  const { conversionCourses } = await import("../src/lib/application-schema");
+  const { readStoredFile } = await import("../src/lib/storage");
+
+  // Bekukan kode verifikasi stempel QR Ilyas secara konsisten dengan PDF yang diunggah ke storage.
+  const signingSecret = process.env.DOCUMENT_SIGNING_SECRET ?? process.env.SESSION_SECRET;
+  if (signingSecret && signingSecret.length >= 32) {
+    const ilyasFull = await prisma.application.findUnique({
+      where: { id: ilyasApp.id },
+      include: {
+        student: { select: { fullName: true, nimNip: true } },
+        vacancy: { select: { title: true, grantContractNumber: true } },
+        approvals: { include: { approver: { select: { nimNip: true } } } },
+      },
+    });
+    if (ilyasFull) {
+      const order = ["DOSEN_WALI", "DOSEN_PENELITI", "KAPRODI"] as const;
+      const ordered = order.map((r) => ilyasFull.approvals.find((a) => a.approverRole === r)!);
+      const pdfBytes = await readStoredFile(ilyasFull.proposalFileUrl);
+      const proposalSha256 = pdfBytes ? createHash("sha256").update(pdfBytes).digest("hex") : "MISSING";
+      // Pastikan format kanonik identik 100% dengan src/lib/approval-certificate.ts
+      void conversionCourses(ilyasFull.conversionScheme, ilyasFull.includesKpConversion);
+      const canonical = JSON.stringify({
+        v: 1,
+        applicationId: ilyasFull.id,
+        nim: ilyasFull.student.nimNip,
+        student: ilyasFull.student.fullName,
+        research: ilyasFull.vacancy.title,
+        contract: ilyasFull.vacancy.grantContractNumber,
+        proposalTitle: ilyasFull.proposalTitle,
+        conversion: ilyasFull.conversionScheme,
+        kp: ilyasFull.includesKpConversion,
+        gpa: Number(ilyasFull.gpaAtApplication).toFixed(2),
+        proposalSha256,
+        approvals: ordered.map((a) => ({ role: a.approverRole, nip: a.approver.nimNip, at: a.decidedAt!.toISOString() })),
+      });
+      const code = createHmac("sha256", signingSecret).update(canonical).digest("hex").slice(0, 20).toUpperCase();
+      await prisma.application.update({ where: { id: ilyasFull.id }, data: { approvalCertificateCode: code } });
+    }
+  }
   const mulaabUser = await prisma.user.findUniqueOrThrow({ where: { id: mulaab }, select: { fullName: true, nimNip: true } });
   const syncedAt = new Date(validatedAt.getTime() + 3 * 60 * 1000);
   const participant = {
@@ -528,7 +578,14 @@ async function writeDemoAssets() {
       "Berkas contoh untuk demonstrasi UAS SiRiset.",
     ],
   };
-  for (const [name, lines] of Object.entries(files)) await writeFile(path.join(dir, name), buildDemoPdf(lines));
+  for (const [name, lines] of Object.entries(files)) {
+    try {
+      await writeFile(path.join(dir, name), buildDemoPdf(lines));
+    } catch {
+      console.log("  • Lewati penulisan ./demo-assets/ (filesystem tidak writable).");
+      return;
+    }
+  }
   console.log(`  ✔ ${Object.keys(files).length} berkas contoh unggahan di ./demo-assets/`);
 }
 

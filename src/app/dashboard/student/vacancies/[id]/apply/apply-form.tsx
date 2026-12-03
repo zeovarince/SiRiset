@@ -8,7 +8,7 @@ import { submitApplicationAction } from "@/app/actions/applications";
 import { CONVERSION_SCHEMES, type ApplicationField, type ApplyFormState } from "@/lib/application-schema";
 import { cn } from "@/lib/utils";
 
-const MAX_MB = 5;
+const MAX_MB = 4;
 
 const inputCls = (invalid?: boolean) =>
   cn(

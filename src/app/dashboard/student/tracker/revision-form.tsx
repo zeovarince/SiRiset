@@ -64,7 +64,7 @@ export function RevisionForm({
       </label>
       <div>
         <label htmlFor={`rev-file-${applicationId}`} className="mb-1 block text-xs font-medium text-slate-600">
-          Proposal revisi (.PDF, maks 5 MB) — opsional, kosongkan bila tidak berubah
+          Proposal revisi (.PDF, maks 4 MB) — opsional, kosongkan bila tidak berubah
         </label>
         <input
           id={`rev-file-${applicationId}`}

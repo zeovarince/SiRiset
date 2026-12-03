@@ -11,6 +11,7 @@ import { headers } from "next/headers";
 import QRCode from "qrcode";
 import { conversionCourses } from "./application-schema";
 import { APPROVAL_ROLES, APPROVAL_ROLE_LABELS, APPROVED_STATUSES } from "./approvals";
+import { toDateInputValue } from "./format";
 import { prisma } from "./prisma";
 import { readStoredFile } from "./storage";
 
@@ -83,7 +84,7 @@ export async function buildCertificate(applicationId: string) {
   const signature = createHmac("sha256", signingKey()).update(canonical).digest("hex");
   const code = signature.slice(0, 20).toUpperCase();
 
-  const year = completedAt.getFullYear();
+  const year = toDateInputValue(completedAt).slice(0, 4);
   const documentNumber = `SIRISET/MB04/${year}/${app.id.slice(0, 8).toUpperCase()}`;
 
   return {
@@ -127,15 +128,35 @@ export async function verifyCertificate(applicationId: string, code: string | un
     : {
         valid: false as const,
         reason: "Kode verifikasi tidak cocok — data dokumen telah berubah sejak disahkan atau kode tidak sah.",
-        cert,
+        cert: null,
       };
 }
 
+const SAFE_HOST = /^[a-z0-9.-]+(:\d{1,5})?$/i;
+
 export async function appOrigin(): Promise<string> {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
+  if (process.env.APP_URL) {
+    try {
+      const parsed = new URL(process.env.APP_URL);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.origin;
+      }
+    } catch {
+      // Abaikan APP_URL yang tidak valid; lanjut ke fallback host tervalidasi.
+    }
+  }
+  const vercelHost = (process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL)?.trim();
+  if (vercelHost && SAFE_HOST.test(vercelHost)) {
+    return `https://${vercelHost}`;
+  }
   const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  const trustProxy = process.env.TRUST_PROXY === "true" || process.env.VERCEL === "1";
+  const rawHost = (trustProxy ? h.get("x-forwarded-host") : null) ?? h.get("host") ?? "localhost:3000";
+  const firstHost = rawHost.split(",")[0]?.trim() ?? "";
+  const host = SAFE_HOST.test(firstHost) ? firstHost : "localhost:3000";
+  const rawProto = trustProxy ? h.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase() : undefined;
+  const isLocal = host === "localhost" || host.startsWith("localhost:") || host.startsWith("127.0.0.1");
+  const proto = rawProto === "http" || rawProto === "https" ? rawProto : isLocal ? "http" : "https";
   return `${proto}://${host}`;
 }
 

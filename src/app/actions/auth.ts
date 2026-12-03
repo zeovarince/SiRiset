@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -11,6 +12,7 @@ import {
   isDemoMode,
   recordAudit,
 } from "@/lib/auth";
+import { checkLoginRateLimit, clearLoginFailures, recordLoginFailure } from "@/lib/rate-limit";
 import { DEMO_ACCOUNTS, QUICK_DEMO_ACCOUNTS, canAccessPath, isDemoRole, isRole } from "@/lib/roles";
 
 export type LoginState = { error?: string; nimNip?: string };
@@ -39,8 +41,45 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     return { error: parsed.error.issues[0]?.message ?? "Input tidak valid.", nimNip };
   }
 
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip") ?? "local";
+  const rateKey = `${ip}:${parsed.data.nimNip}`;
+  const memLimit = checkLoginRateLimit(rateKey);
+  let blockedRetrySec = memLimit.allowed ? 0 : memLimit.retryAfterSec;
+
+  // Lapisan-2 (lintas serverless instance): cek kegagalan login 15 menit terakhir pada PostgreSQL audit_logs.
+  if (blockedRetrySec === 0) {
+    const windowStart = new Date(Date.now() - 15 * 60 * 1000);
+    const recentFails = await prisma.auditLog.count({
+      where: {
+        actionName: "LOGIN_FAILED",
+        entityId: parsed.data.nimNip,
+        createdAt: { gte: windowStart },
+      },
+    });
+    if (recentFails >= 10) {
+      blockedRetrySec = 15 * 60;
+    }
+  }
+
+  if (blockedRetrySec > 0) {
+    await recordAudit({
+      userId: null,
+      action: "LOGIN_RATE_LIMITED",
+      entityName: "users",
+      entityId: parsed.data.nimNip,
+      payload: { retryAfterSec: blockedRetrySec },
+    });
+    const minutes = Math.max(1, Math.ceil(blockedRetrySec / 60));
+    return {
+      error: `Terlalu banyak percobaan masuk gagal. Coba lagi dalam ${minutes} menit.`,
+      nimNip,
+    };
+  }
+
   const user = await authenticate(parsed.data.nimNip, parsed.data.password);
   if (!user || user.roles.length === 0) {
+    recordLoginFailure(rateKey);
     await recordAudit({
       userId: null,
       action: "LOGIN_FAILED",
@@ -50,6 +89,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     return { error: "NIM/NIP atau password salah.", nimNip };
   }
 
+  clearLoginFailures(rateKey);
   await createSession(user.id, user.roles[0]);
   await recordAudit({
     userId: user.id,

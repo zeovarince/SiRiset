@@ -1,13 +1,29 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Sembunyikan badge "N" mode dev agar tidak menutupi Quick Demo Bar saat demonstrasi UAS.
+  // Sembunyikan header X-Powered-By & badge "N" mode dev (keamanan + tampilan proyektor UAS).
+  poweredByHeader: false,
   devIndicators: false,
   experimental: {
     serverActions: {
-      // Unggah proposal PDF maks 5 MB (NFR-06) + overhead multipart.
-      bodySizeLimit: "6mb",
+      // Unggah PDF maks 4 MB + overhead multipart (aman di bawah batas 4.5 MB Vercel Serverless).
+      bodySizeLimit: "4.5mb",
     },
+  },
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "X-DNS-Prefetch-Control", value: "off" },
+        ],
+      },
+    ];
   },
 };
 

@@ -90,11 +90,10 @@ export async function listCatalog(filter: CatalogFilter = {}): Promise<CatalogVa
   };
   if (filter.scheme) where.grantScheme = filter.scheme;
   if (filter.q) {
-    // SQLite LIKE bersifat case-insensitive untuk karakter ASCII.
     where.OR = [
-      { title: { contains: filter.q } },
-      { lecturer: { fullName: { contains: filter.q } } },
-      { grantContractNumber: { contains: filter.q } },
+      { title: { contains: filter.q, mode: "insensitive" } },
+      { lecturer: { fullName: { contains: filter.q, mode: "insensitive" } } },
+      { grantContractNumber: { contains: filter.q, mode: "insensitive" } },
     ];
   }
 

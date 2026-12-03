@@ -117,7 +117,7 @@ export function OutputForm({ applicationId }: { applicationId: string }) {
             )}
           >
             <Paperclip className="size-4 shrink-0 text-slate-400" />
-            <span className="truncate text-slate-600">{fileName ?? "PDF (≤ 5 MB) atau PNG/JPG (≤ 2 MB)"}</span>
+            <span className="truncate text-slate-600">{fileName ?? "PDF (≤ 4 MB) atau PNG/JPG (≤ 2 MB)"}</span>
             <input
               type="file"
               name="document"

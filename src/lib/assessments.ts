@@ -11,7 +11,7 @@
 import type { Prisma } from "@prisma/client";
 import { signCode } from "./approval-certificate";
 import type { CurrentUser } from "./auth";
-import { academicPeriod } from "./format";
+import { academicPeriod, toDateInputValue } from "./format";
 import { RUBRIC, finalScore, gradeConversion, gradeSummary, letterGrade, type LetterGrade, type RubricScores } from "./grading";
 import type { AssessmentInput } from "./grading-schema";
 import { TOTAL_WEEKS, complianceRate, currentWeek } from "./logbook-schedule";
@@ -282,7 +282,8 @@ export async function issueBeritaAcara(coordinator: Pick<CurrentUser, "id" | "fu
 
   const issuedAt = new Date();
   const seq = (await prisma.auditLog.count({ where: { actionName: BA_ACTION } })) + 1;
-  const baNumber = `BA-NILAI/MB04/${issuedAt.getFullYear()}/${String(seq).padStart(3, "0")}`;
+  const year = toDateInputValue(issuedAt).slice(0, 4);
+  const baNumber = `BA-NILAI/MB04/${year}/${String(seq).padStart(3, "0")}`;
   const snapshot: BeritaAcaraSnapshot = {
     baNumber,
     period: academicPeriod().label,

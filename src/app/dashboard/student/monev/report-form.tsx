@@ -105,7 +105,7 @@ export function ReportForm({
       </div>
 
       <div>
-        <p className="mb-1.5 text-sm font-medium text-slate-700">Berkas Laporan Kemajuan (PDF, templat baku LPPM UTM, maks 5 MB)</p>
+        <p className="mb-1.5 text-sm font-medium text-slate-700">Berkas Laporan Kemajuan (PDF, templat baku LPPM UTM, maks 4 MB)</p>
         <label
           className={cn(
             "flex cursor-pointer items-center gap-2 rounded-lg border-2 border-dashed px-3 py-3 text-sm hover:border-navy-400 hover:bg-navy-50/50",

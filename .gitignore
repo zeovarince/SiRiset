@@ -66,3 +66,8 @@ prisma/*.backup-*.db
 
 # OS files
 Thumbs.db
+
+# Dokumentasi lokal, laporan & naskah demo (tidak di-push ke GitHub)
+dokumentasi/
+markdown/
+DEMO-GUIDE.md

@@ -176,7 +176,7 @@ export function LogbookForm({
           >
             <Paperclip className="size-4 shrink-0 text-slate-400" />
             <span className="truncate text-slate-600">
-              {fileName ?? (hasEvidence ? "Bukti tersimpan — pilih berkas untuk mengganti" : "Pilih JPG/PNG (≤ 2 MB) atau PDF (≤ 5 MB)")}
+              {fileName ?? (hasEvidence ? "Bukti tersimpan — pilih berkas untuk mengganti" : "Pilih JPG/PNG (≤ 2 MB) atau PDF (≤ 4 MB)")}
             </span>
             <input
               type="file"
