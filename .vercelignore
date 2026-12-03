@@ -1,4 +1,19 @@
-# Kecualikan dokumentasi perkuliahan, berkas lokal & database SQLite dari upload Vercel CLI
+# Dependensi, hasil build & metadata lokal
+node_modules/
+.next/
+out/
+build/
+coverage/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# Variabel lingkungan lokal (TIDAK PERNAH ikut ke arsip build Vercel)
+.env
+.env.*
+!.env.example
+
+# Dokumentasi perkuliahan, berkas lokal & database SQLite
 dokumentasi/
 markdown/
 DEMO-GUIDE.md
@@ -10,3 +25,5 @@ storage/uploads/*
 .claude/
 .vscode/
 .idea/
+Thumbs.db
+.DS_Store
