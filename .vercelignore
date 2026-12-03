@@ -1,0 +1,12 @@
+# Kecualikan dokumentasi perkuliahan, berkas lokal & database SQLite dari upload Vercel CLI
+dokumentasi/
+markdown/
+DEMO-GUIDE.md
+demo-assets/
+prisma/*.db
+prisma/*.db-journal
+prisma/*.backup-*.db
+storage/uploads/*
+.claude/
+.vscode/
+.idea/
