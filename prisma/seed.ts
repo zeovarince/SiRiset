@@ -8,7 +8,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { PrismaClient, RoleCode } from "@prisma/client";
+import { AcademicStatus, PrismaClient, RoleCode } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
 // Muat .env.local lalu .env secara aman (prioritas .env.local mengikuti Next.js; tidak menimpa env sistem/CI).
@@ -63,6 +63,15 @@ type SeedUser = {
   email: string;
   phoneNumber?: string;
   roles: RoleCode[];
+  studentProfile?: {
+    programStudy: string;
+    semester: number;
+    academicStatus: AcademicStatus;
+    gpa: string;
+    totalCredits: number;
+    entryYear: number;
+    failedMandatoryCodes?: string[];
+  };
 };
 
 /** Dosen Wali (perwalian akademik) seluruh mahasiswa seed: Dr. Rika Yunitarini. */
@@ -104,25 +113,57 @@ const USERS: SeedUser[] = [
     fullName: "Ilyas",
     email: "220411100088@student.trunojoyo.ac.id",
     roles: [RoleCode.MAHASISWA],
+    studentProfile: {
+      programStudy: "S1 Teknik Informatika",
+      semester: 7,
+      academicStatus: AcademicStatus.AKTIF,
+      gpa: "3.78",
+      totalCredits: 118,
+      entryYear: 2022,
+    },
   },
   {
     nimNip: "240411100020",
     fullName: "Reno Syaelendra",
     email: "240411100020@student.trunojoyo.ac.id",
     roles: [RoleCode.MAHASISWA],
+    studentProfile: {
+      programStudy: "S1 Teknik Informatika",
+      semester: 5,
+      academicStatus: AcademicStatus.AKTIF,
+      gpa: "3.85",
+      totalCredits: 86,
+      entryYear: 2024,
+    },
   },
   {
     nimNip: "240411100019",
     fullName: "Rifda Nahariyah",
     email: "240411100019@student.trunojoyo.ac.id",
     roles: [RoleCode.MAHASISWA],
+    studentProfile: {
+      programStudy: "S1 Teknik Informatika",
+      semester: 5,
+      academicStatus: AcademicStatus.AKTIF,
+      gpa: "3.90",
+      totalCredits: 86,
+      entryYear: 2024,
+    },
   },
-  // Akun skenario uji verifikasi SIAKAD gagal (IPK 2.75) — lihat src/lib/siakad-mock.ts
+  // Akun skenario uji verifikasi SIAKAD gagal (IPK 2.75) — tabel students & src/lib/siakad-mock.ts
   {
     nimNip: "230411100999",
     fullName: "Mahasiswa Uji Coba (IPK Rendah)",
     email: "230411100999@student.trunojoyo.ac.id",
     roles: [RoleCode.MAHASISWA],
+    studentProfile: {
+      programStudy: "S1 Teknik Informatika",
+      semester: 5,
+      academicStatus: AcademicStatus.AKTIF,
+      gpa: "2.75",
+      totalCredits: 80,
+      entryYear: 2023,
+    },
   },
 ];
 
@@ -170,6 +211,33 @@ async function seedUsers() {
         where: { userId_roleCode: { userId: user.id, roleCode } },
         update: {},
         create: { userId: user.id, roleCode },
+      });
+    }
+
+    if (u.studentProfile) {
+      await prisma.student.upsert({
+        where: { userId: user.id },
+        update: {
+          nim: u.nimNip,
+          programStudy: u.studentProfile.programStudy,
+          semester: u.studentProfile.semester,
+          academicStatus: u.studentProfile.academicStatus,
+          gpa: u.studentProfile.gpa,
+          totalCredits: u.studentProfile.totalCredits,
+          entryYear: u.studentProfile.entryYear,
+          failedMandatoryCodes: u.studentProfile.failedMandatoryCodes ?? [],
+        },
+        create: {
+          userId: user.id,
+          nim: u.nimNip,
+          programStudy: u.studentProfile.programStudy,
+          semester: u.studentProfile.semester,
+          academicStatus: u.studentProfile.academicStatus,
+          gpa: u.studentProfile.gpa,
+          totalCredits: u.studentProfile.totalCredits,
+          entryYear: u.studentProfile.entryYear,
+          failedMandatoryCodes: u.studentProfile.failedMandatoryCodes ?? [],
+        },
       });
     }
 

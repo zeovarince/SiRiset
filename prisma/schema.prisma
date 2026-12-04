@@ -1,5 +1,5 @@
 // SiRiset — Sistem Informasi MBKM Riset Terpadu Teknik Informatika UTM
-// Basis data: PostgreSQL (Neon Serverless via Vercel Marketplace / Supabase) — 13 model & 6 enum.
+// Basis data: PostgreSQL (Neon Serverless via Vercel Marketplace / Supabase) — 14 model & 7 enum.
 //
 // Koneksi PostgreSQL:
 // - DATABASE_URL          : Pooled connection string (runtime Vercel Serverless).
@@ -70,6 +70,12 @@ enum OutputType {
   PROTOTIPE
 }
 
+enum AcademicStatus {
+  AKTIF
+  CUTI
+  NONAKTIF
+}
+
 model User {
   id                String   @id @default(uuid())
   nimNip            String   @unique @map("nim_nip")
@@ -86,6 +92,7 @@ model User {
   advisees        User[] @relation("AcademicAdvisor")
 
   roles          UserRole[]
+  studentProfile Student?
   vacancies      ResearchVacancy[]
   applications   Application[]         @relation("StudentApplications")
   approvals      ApplicationApproval[]
@@ -108,6 +115,27 @@ model UserRole {
   @@unique([userId, roleCode])
   @@index([userId])
   @@map("user_roles")
+}
+
+model Student {
+  id                   String         @id @default(uuid())
+  userId               String         @unique @map("user_id")
+  nim                  String         @unique
+  programStudy         String         @default("S1 Teknik Informatika") @map("program_study")
+  semester             Int            @default(5)
+  academicStatus       AcademicStatus @default(AKTIF) @map("academic_status")
+  gpa                  Decimal        @db.Decimal(3, 2)
+  totalCredits         Int            @default(86) @map("total_credits")
+  failedMandatoryCodes String[]       @default([]) @map("failed_mandatory_codes")
+  entryYear            Int?           @map("entry_year")
+  createdAt            DateTime       @default(now()) @map("created_at")
+  updatedAt            DateTime       @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([academicStatus])
+  @@index([semester])
+  @@map("students")
 }
 
 model ResearchVacancy {

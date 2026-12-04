@@ -1,5 +1,15 @@
 import Link from "next/link";
-import { ArrowLeftRight, ArrowRight, BadgeCheck, Briefcase, Hourglass, ShieldAlert, UserCheck, Users } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  BadgeCheck,
+  Briefcase,
+  CheckCircle2,
+  Hourglass,
+  ShieldAlert,
+  UserCheck,
+  Users,
+} from "lucide-react";
 import { switchRoleAction } from "@/app/actions/auth";
 import { NavIcon } from "@/components/nav-icon";
 import { countPendingApplicantsForLecturer } from "@/lib/applications";
@@ -13,19 +23,31 @@ export const metadata = { title: "Beranda" };
 export default async function DashboardHomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ denied?: string }>;
+  searchParams: Promise<{ denied?: string; registered?: string }>;
 }) {
-  const { denied } = await searchParams;
+  const { denied, registered } = await searchParams;
   const user = await requireUser();
 
-  const [publishedVacancies, totalApplications, activeParticipants, pendingApprovals, pendingOwnApplicants] =
-    await Promise.all([
-      prisma.researchVacancy.count({ where: { status: "PUBLISHED" } }),
-      prisma.application.count(),
-      prisma.application.count({ where: { status: "IN_PROGRESS" } }),
-      countPendingApprovals(user),
-      user.roles.includes("DOSEN_PENELITI") ? countPendingApplicantsForLecturer(user.id) : Promise.resolve(0),
-    ]);
+  const [
+    publishedVacancies,
+    totalApplications,
+    activeParticipants,
+    pendingApprovals,
+    pendingOwnApplicants,
+    studentProfile,
+  ] = await Promise.all([
+    prisma.researchVacancy.count({ where: { status: "PUBLISHED" } }),
+    prisma.application.count(),
+    prisma.application.count({ where: { status: "IN_PROGRESS" } }),
+    countPendingApprovals(user),
+    user.roles.includes("DOSEN_PENELITI") ? countPendingApplicantsForLecturer(user.id) : Promise.resolve(0),
+    user.activeRole === "MAHASISWA"
+      ? prisma.student.findUnique({
+          where: { userId: user.id },
+          select: { programStudy: true, semester: true, gpa: true, totalCredits: true, academicStatus: true },
+        })
+      : Promise.resolve(null),
+  ]);
 
   const stats = [
     { label: "Lowongan riset dibuka", value: publishedVacancies, icon: Briefcase },
@@ -38,6 +60,25 @@ export default async function DashboardHomePage({
 
   return (
     <div className="space-y-6">
+      {registered && (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900 sm:flex-row sm:items-center"
+        >
+          <CheckCircle2 className="size-4 shrink-0 text-green-700" aria-hidden />
+          <p className="flex-1">
+            <strong>Registrasi berhasil!</strong> Akun dan profil akademik Anda sudah tersimpan di database mahasiswa
+            SiRiset. Anda dapat langsung menelusuri dan melamar lowongan riset.
+          </p>
+          <Link
+            href="/dashboard/student/vacancies"
+            className="inline-flex items-center gap-1 font-semibold text-green-800 hover:underline"
+          >
+            Buka Katalog Riset <ArrowRight className="size-4" />
+          </Link>
+        </div>
+      )}
+
       {denied && (
         <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -93,6 +134,12 @@ export default async function DashboardHomePage({
           <span className="text-navy-200">
             {user.nimNip.length > 12 ? "NIP" : "NIM"} {user.nimNip}
           </span>
+          {studentProfile && (
+            <span className="rounded-full bg-white/10 px-3 py-0.5 text-xs font-medium text-navy-100">
+              {studentProfile.programStudy} · Sem {studentProfile.semester} · IPK {Number(studentProfile.gpa).toFixed(2)} ·{" "}
+              {studentProfile.totalCredits} SKS ({studentProfile.academicStatus})
+            </span>
+          )}
         </div>
         <p className="mt-4 max-w-2xl text-sm text-navy-100">{ROLE_DESCRIPTIONS[user.activeRole]}</p>
       </section>

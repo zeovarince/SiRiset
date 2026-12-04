@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { demoLoginAction } from "@/app/actions/auth";
 import { BrandMark } from "@/components/brand-mark";
@@ -51,6 +52,13 @@ export default async function LoginPage({
           <p className="mt-1 mb-6 text-sm text-slate-500">Gunakan NIM (mahasiswa) atau NIP (dosen/tendik).</p>
 
           <LoginForm next={next} />
+
+          <p className="mt-5 text-center text-sm text-slate-600">
+            Mahasiswa baru?{" "}
+            <Link href="/register" className="font-semibold text-navy-700 hover:text-navy-900 hover:underline">
+              Daftar akun mahasiswa
+            </Link>
+          </p>
 
           {demoMode && (
             <div className="mt-8 rounded-xl border border-gold-200 bg-gold-50/60 p-4">

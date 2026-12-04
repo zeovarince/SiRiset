@@ -1,13 +1,14 @@
 /**
- * Adapter MOCK SIAKAD UTM — verifikasi kelayakan akademik otomatis (FR-03.2, BR-03).
+ * Adapter verifikasi kelayakan akademik SIAKAD UTM (FR-03.2, BR-03).
  *
  * Cek 1: Status mahasiswa AKTIF pada semester berjalan.
  * Cek 2: IPK kumulatif ≥ 3.00.
  * Cek 3: Seluruh mata kuliah wajib semester 1–4 LULUS (100%).
  *
- * Data di bawah adalah data simulasi untuk demo. Integrasi SIAKAD sesungguhnya cukup
- * mengganti implementasi `fetchAcademicRecord` dengan pemanggilan ke SIAKAD_API_ENDPOINT.
+ * Sumber data utama: tabel `students` pada basis data PostgreSQL (termasuk mahasiswa yang baru
+ * mendaftar lewat `/register`), dengan fallback ke data simulasi `RECORDS` bila mode mock aktif.
  */
+import { prisma } from "./prisma";
 
 export const MIN_GPA = 3.0;
 
@@ -108,6 +109,23 @@ const RECORDS: Record<string, AcademicRecord> = {
 };
 
 async function fetchAcademicRecord(nim: string): Promise<AcademicRecord | null> {
+  const dbStudent = await prisma.student.findUnique({
+    where: { nim },
+    include: { user: { select: { fullName: true } } },
+  });
+  if (dbStudent) {
+    return {
+      nim: dbStudent.nim,
+      name: dbStudent.user.fullName,
+      programStudy: dbStudent.programStudy,
+      semester: dbStudent.semester,
+      status: dbStudent.academicStatus,
+      gpa: Number(dbStudent.gpa),
+      totalCredits: dbStudent.totalCredits,
+      failedMandatoryCodes: dbStudent.failedMandatoryCodes,
+    };
+  }
+
   if (process.env.SIAKAD_API_MOCK_ENABLED !== "true") {
     throw new Error("Integrasi SIAKAD live belum dikonfigurasi. Set SIAKAD_API_MOCK_ENABLED=\"true\" untuk mode mock.");
   }
