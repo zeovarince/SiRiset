@@ -20,9 +20,14 @@ export const MAX_PDF_MB = Math.max(1, Number(process.env.MAX_FILE_SIZE_MB ?? 4) 
 export const MAX_PDF_BYTES = MAX_PDF_MB * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // NFR-06: 2 MB untuk gambar/bukti logbook
 
-const ROOT = path.resolve(process.cwd(), process.env.UPLOAD_DIR ?? "./storage/uploads");
 const DEFAULT_BUCKET = "siriset-uploads";
 const KEY_PATTERN = /^[a-z-]+\/[0-9a-f-]{36}\.(pdf|png|jpg)$/;
+
+function localRoot(): string {
+  const custom = process.env["UPLOAD_DIR"]?.trim();
+  const base = globalThis.process.cwd();
+  return custom ? path.resolve(base, custom) : path.join(base, "storage", "uploads");
+}
 
 export type StorageDriver = "vercel-blob" | "supabase" | "local";
 export type StorageCategory = "proposals" | "reports" | "outputs" | "logbooks";
@@ -133,8 +138,9 @@ export function extOfKey(key: string): StoredExt | null {
 
 function resolveLocalKey(key: string): string | null {
   if (!KEY_PATTERN.test(key)) return null;
-  const target = path.join(ROOT, key);
-  return target.startsWith(ROOT + path.sep) ? target : null;
+  const root = localRoot();
+  const target = path.join(root, key);
+  return target.startsWith(root + path.sep) ? target : null;
 }
 
 async function writeToDriver(key: string, bytes: Buffer, ext: StoredExt, overwrite: boolean): Promise<string> {

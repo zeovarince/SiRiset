@@ -24,7 +24,6 @@ export default async function SkDekanPage() {
           <ArrowLeft className="size-4" /> Kembali ke Sinkronisasi SIMPELMAS
         </Link>
         <div className="flex flex-wrap gap-2">
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- unduhan CSV langsung dari API */}
           <a
             href="/api/coordinator/sk-dekan-export"
             download

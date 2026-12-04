@@ -4,6 +4,19 @@ const nextConfig: NextConfig = {
   // Sembunyikan header X-Powered-By & badge "N" mode dev (keamanan + tampilan proyektor UAS).
   poweredByHeader: false,
   devIndicators: false,
+  outputFileTracingExcludes: {
+    "*": [
+      ".git/**",
+      ".next/cache/**",
+      ".vercel/**",
+      "dokumentasi/**",
+      "markdown/**",
+      "storage/**",
+      "demo-assets/**",
+      "src/**",
+      "prisma/seed.ts",
+    ],
+  },
   experimental: {
     serverActions: {
       // Unggah PDF maks 4 MB + overhead multipart (aman di bawah batas 4.5 MB Vercel Serverless).
