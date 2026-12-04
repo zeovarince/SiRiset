@@ -24,8 +24,10 @@ export default async function SkDekanPage() {
           <ArrowLeft className="size-4" /> Kembali ke Sinkronisasi SIMPELMAS
         </Link>
         <div className="flex flex-wrap gap-2">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- unduhan CSV langsung dari API */}
           <a
             href="/api/coordinator/sk-dekan-export"
+            download
             className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
             <FileSpreadsheet className="size-4" /> Unduh CSV (Excel)

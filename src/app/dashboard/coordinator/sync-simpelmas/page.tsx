@@ -156,8 +156,10 @@ export default async function SyncSimpelmasPage({
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-2 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="font-semibold text-navy-800">Payload Data Peserta (NIM, Nama, NIP Dosen Ketua, Judul Riset, Nomor Hibah)</h3>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- unduhan CSV langsung dari API */}
           <a
             href="/api/coordinator/sk-dekan-export"
+            download
             className="inline-flex items-center gap-1 text-sm font-semibold text-navy-700 hover:text-navy-900"
           >
             <FileSpreadsheet className="size-4" /> Unduh CSV
