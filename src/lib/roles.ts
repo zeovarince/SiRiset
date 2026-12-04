@@ -75,6 +75,7 @@ export const QUICK_DEMO_ACCOUNTS: { nimNip: string; role: Role; group: string; l
   { nimNip: "240411100020", role: "MAHASISWA", group: "Mhs", label: "Reno Syaelendra (24-020)" },
   { nimNip: "220411100088", role: "MAHASISWA", group: "Mhs", label: "Ilyas (Peserta Aktif)" },
   { nimNip: "197204152000031001", role: "DOSEN_PENELITI", group: "Dosen Peneliti", label: "Dr. Mula'ab" },
+  { nimNip: "198306072006042001", role: "DOSEN_PENELITI", group: "Dosen Peneliti", label: "Dr. Rika Yunitarini" },
   { nimNip: "198306072006042001", role: "DOSEN_WALI", group: "Dosen Wali", label: "Dr. Rika Yunitarini" },
   { nimNip: "197905202005012002", role: "KAPRODI", group: "Kaprodi", label: "Bain Khusnul Khotimah" },
   { nimNip: "198902122019032014", role: "KOORDINATOR_MBKM", group: "Koordinator MBKM", label: "Fifin Ayu Mufarroha" },

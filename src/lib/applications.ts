@@ -232,13 +232,20 @@ export async function listApplicantsForLecturer(lecturerId: string) {
   });
 }
 
+/** Jumlah pelamar SUBMITTED yang menunggu keputusan seleksi dosen pemilik lowongan. */
+export async function countPendingApplicantsForLecturer(lecturerId: string) {
+  return prisma.application.count({
+    where: { status: "SUBMITTED", vacancy: { lecturerId } },
+  });
+}
+
 /** Riwayat pendaftaran mahasiswa untuk pelacak status. */
 export async function listStudentApplications(studentId: string) {
   return prisma.application.findMany({
     where: { studentId },
     orderBy: { createdAt: "desc" },
     include: {
-      vacancy: { include: { lecturer: { select: { fullName: true } } } },
+      vacancy: { include: { lecturer: { select: { fullName: true, nimNip: true } } } },
       approvals: { include: { approver: { select: { fullName: true } } } },
     },
   });

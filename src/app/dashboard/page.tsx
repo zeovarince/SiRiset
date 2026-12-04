@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Briefcase, Hourglass, ShieldAlert, Users } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, BadgeCheck, Briefcase, Hourglass, ShieldAlert, UserCheck, Users } from "lucide-react";
+import { switchRoleAction } from "@/app/actions/auth";
 import { NavIcon } from "@/components/nav-icon";
+import { countPendingApplicantsForLecturer } from "@/lib/applications";
 import { countPendingApprovals } from "@/lib/approvals";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -16,12 +18,14 @@ export default async function DashboardHomePage({
   const { denied } = await searchParams;
   const user = await requireUser();
 
-  const [publishedVacancies, totalApplications, activeParticipants, pendingApprovals] = await Promise.all([
-    prisma.researchVacancy.count({ where: { status: "PUBLISHED" } }),
-    prisma.application.count(),
-    prisma.application.count({ where: { status: "IN_PROGRESS" } }),
-    countPendingApprovals(user),
-  ]);
+  const [publishedVacancies, totalApplications, activeParticipants, pendingApprovals, pendingOwnApplicants] =
+    await Promise.all([
+      prisma.researchVacancy.count({ where: { status: "PUBLISHED" } }),
+      prisma.application.count(),
+      prisma.application.count({ where: { status: "IN_PROGRESS" } }),
+      countPendingApprovals(user),
+      user.roles.includes("DOSEN_PENELITI") ? countPendingApplicantsForLecturer(user.id) : Promise.resolve(0),
+    ]);
 
   const stats = [
     { label: "Lowongan riset dibuka", value: publishedVacancies, icon: Briefcase },
@@ -42,6 +46,40 @@ export default async function DashboardHomePage({
             peran melalui Role Switcher bila Anda memiliki akses lain.
           </p>
         </div>
+      )}
+
+      {pendingOwnApplicants > 0 && user.activeRole === "DOSEN_PENELITI" && (
+        <div className="flex flex-col gap-3 rounded-xl border border-gold-300 bg-gold-50 px-4 py-3 text-sm text-navy-900 sm:flex-row sm:items-center">
+          <UserCheck className="size-4 shrink-0 text-gold-700" aria-hidden />
+          <p className="flex-1">
+            Ada <strong>{pendingOwnApplicants} pelamar riset baru</strong> yang menunggu keputusan seleksi Anda pada
+            lowongan riset Anda.
+          </p>
+          <Link
+            href="/dashboard/lecturer/applicants"
+            className="inline-flex items-center gap-1 font-semibold text-navy-800 hover:underline"
+          >
+            Buka Seleksi Pelamar <ArrowRight className="size-4" />
+          </Link>
+        </div>
+      )}
+
+      {pendingOwnApplicants > 0 && user.activeRole !== "DOSEN_PENELITI" && user.roles.includes("DOSEN_PENELITI") && (
+        <form
+          action={switchRoleAction}
+          className="flex flex-col gap-3 rounded-xl border border-navy-200 bg-navy-50 px-4 py-3 text-sm text-navy-900 sm:flex-row sm:items-center"
+        >
+          <ArrowLeftRight className="size-4 shrink-0 text-navy-700" aria-hidden />
+          <p className="flex-1">
+            Anda juga memiliki <strong>{pendingOwnApplicants} pelamar riset baru</strong> yang menunggu seleksi pada peran{" "}
+            <strong>Dosen Peneliti</strong>.
+          </p>
+          <input type="hidden" name="role" value="DOSEN_PENELITI" />
+          <input type="hidden" name="next" value="/dashboard/lecturer/applicants" />
+          <button type="submit" className="font-semibold text-navy-700 hover:text-navy-900 hover:underline">
+            Beralih ke Dosen Peneliti &amp; Seleksi →
+          </button>
+        </form>
       )}
 
       <section className="relative overflow-hidden rounded-2xl bg-navy-800 px-6 py-7 text-white sm:px-8">

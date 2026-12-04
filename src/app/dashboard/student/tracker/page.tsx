@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ApplicationStatus } from "@prisma/client";
-import { ArrowRight, CheckCircle2, FileDown, MessageSquareText, QrCode, RotateCcw, Route, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, FileDown, MessageSquareText, QrCode, RotateCcw, Route, UserCheck, XCircle } from "lucide-react";
+import { quickSwitchAction } from "@/app/actions/auth";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { SlaBadge } from "@/components/sla-badge";
 import { ApplicationStatusBadge, StatusBadge } from "@/components/status-badge";
@@ -9,8 +10,9 @@ import { CONVERSION_SCHEMES, type ConversionScheme } from "@/lib/application-sch
 import { listStudentApplications } from "@/lib/applications";
 import { APPROVAL_ROLE_LABELS, APPROVED_STATUSES, backfillApprovalForks } from "@/lib/approvals";
 import { RevisionForm } from "./revision-form";
-import { requireRole } from "@/lib/auth";
+import { isDemoMode, requireRole } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
+import { QUICK_DEMO_ACCOUNTS } from "@/lib/roles";
 import { slaLabel, slaStatus } from "@/lib/sla";
 import { cn } from "@/lib/utils";
 
@@ -66,7 +68,7 @@ function buildSteps(a: TrackedApplication): Step[] {
 
   return [
     { title: "Submitted", caption: formatDate(a.createdAt), state: stateOf(0) },
-    { title: "Seleksi Dosen", caption: `SLA 7 hari kerja · ${selectionCaption}`, state: stateOf(1) },
+    { title: "Seleksi Dosen", caption: `Maks. 7 hari kerja · ${selectionCaption}`, state: stateOf(1) },
     {
       title: "E-Approval 3 Pihak",
       caption:
@@ -82,8 +84,12 @@ function buildSteps(a: TrackedApplication): Step[] {
   ];
 }
 
-function ApplicationCard({ a, highlight }: { a: TrackedApplication; highlight: boolean }) {
+function ApplicationCard({ a, highlight, demoMode }: { a: TrackedApplication; highlight: boolean; demoMode: boolean }) {
   const scheme = CONVERSION_SCHEMES[a.conversionScheme as ConversionScheme];
+  const canDemoSwitchLecturer =
+    demoMode &&
+    a.status === "SUBMITTED" &&
+    QUICK_DEMO_ACCOUNTS.some((acc) => acc.nimNip === a.vacancy.lecturer.nimNip && acc.role === "DOSEN_PENELITI");
   return (
     <article
       className={cn(
@@ -108,6 +114,30 @@ function ApplicationCard({ a, highlight }: { a: TrackedApplication; highlight: b
       <div className="px-5 py-6">
         <StatusStepper steps={buildSteps(a)} />
       </div>
+
+      {a.status === "SUBMITTED" && (
+        <div className="mx-5 mb-5 flex flex-col gap-3 rounded-xl border border-navy-200 bg-navy-50/70 px-4 py-3 text-sm text-navy-900 sm:flex-row sm:items-center">
+          <UserCheck className="size-5 shrink-0 text-navy-700" aria-hidden />
+          <p className="flex-1">
+            Lamaran Anda sudah masuk ke dasbor <strong>{a.vacancy.lecturer.fullName}</strong> (peran{" "}
+            <strong>Dosen Peneliti</strong>). Tidak perlu menunggu 7 hari — batas 7 hari kerja adalah tenggat maksimal
+            (SLA), sehingga dosen dapat memutuskan <em>Terima / Tolak</em> kapan saja.
+          </p>
+          {canDemoSwitchLecturer && (
+            <form action={quickSwitchAction} className="shrink-0">
+              <input type="hidden" name="nimNip" value={a.vacancy.lecturer.nimNip} />
+              <input type="hidden" name="role" value="DOSEN_PENELITI" />
+              <input type="hidden" name="next" value="/dashboard/lecturer/applicants" />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gold-500 px-3 py-1.5 text-xs font-bold text-navy-900 shadow-sm transition hover:bg-gold-400"
+              >
+                Seleksi sekarang (Mode Demo) <ArrowRight className="size-3.5" />
+              </button>
+            </form>
+          )}
+        </div>
+      )}
 
       {a.selectionNotes && (
         <div
@@ -241,6 +271,7 @@ export default async function TrackerPage({
   const { submitted, resubmitted } = await searchParams;
   await backfillApprovalForks();
   const applications = await listStudentApplications(user.id);
+  const demoMode = isDemoMode();
 
   return (
     <div className="space-y-6">
@@ -257,7 +288,8 @@ export default async function TrackerPage({
       {submitted && applications.some((a) => a.id === submitted) && (
         <div role="status" className="flex items-start gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Pendaftaran berhasil dikirim dan lolos verifikasi SIAKAD. Dosen Peneliti akan memutuskan dalam 7 hari kerja.
+          Pendaftaran berhasil dikirim dan lolos verifikasi SIAKAD. Lamaran langsung tampil di akun Dosen Peneliti
+          pemilik riset untuk diseleksi (batas maksimal 7 hari kerja).
         </div>
       )}
 
@@ -281,7 +313,7 @@ export default async function TrackerPage({
           </Link>
         </div>
       ) : (
-        applications.map((a) => <ApplicationCard key={a.id} a={a} highlight={a.id === submitted} />)
+        applications.map((a) => <ApplicationCard key={a.id} a={a} highlight={a.id === submitted} demoMode={demoMode} />)
       )}
     </div>
   );
