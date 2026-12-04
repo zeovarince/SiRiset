@@ -23,7 +23,7 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
   const defaultAdvisorId = v?.academicAdvisorId ?? advisors[0]?.id ?? "";
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} className="space-y-4">
       {state.error && (
         <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -32,18 +32,18 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
       )}
 
       {/* Bagian 1: Identitas & Akun */}
-      <fieldset className="space-y-3.5">
+      <fieldset className="space-y-3">
         <legend className="text-xs font-semibold tracking-wider text-navy-700 uppercase">
           1. Identitas &amp; Akun Mahasiswa
         </legend>
 
-        <div className="grid gap-3.5 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="nim" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="reg-nim" className="mb-1 block text-sm font-medium text-slate-700">
               NIM <span className="text-red-500">*</span>
             </label>
             <input
-              id="nim"
+              id="reg-nim"
               name="nim"
               inputMode="numeric"
               autoComplete="username"
@@ -56,11 +56,11 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
           </div>
 
           <div>
-            <label htmlFor="fullName" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="reg-fullName" className="mb-1 block text-sm font-medium text-slate-700">
               Nama Lengkap <span className="text-red-500">*</span>
             </label>
             <input
-              id="fullName"
+              id="reg-fullName"
               name="fullName"
               autoComplete="name"
               required
@@ -72,13 +72,13 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
           </div>
         </div>
 
-        <div className="grid gap-3.5 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="email" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="reg-email" className="mb-1 block text-sm font-medium text-slate-700">
               Email Mahasiswa <span className="text-red-500">*</span>
             </label>
             <input
-              id="email"
+              id="reg-email"
               name="email"
               type="email"
               autoComplete="email"
@@ -91,11 +91,11 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
           </div>
 
           <div>
-            <label htmlFor="phoneNumber" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="reg-phoneNumber" className="mb-1 block text-sm font-medium text-slate-700">
               No. WhatsApp <span className="text-xs font-normal text-slate-400">(opsional)</span>
             </label>
             <input
-              id="phoneNumber"
+              id="reg-phoneNumber"
               name="phoneNumber"
               type="tel"
               autoComplete="tel"
@@ -109,19 +109,19 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
       </fieldset>
 
       {/* Bagian 2: Profil Akademik (tersimpan di tabel students) */}
-      <fieldset className="space-y-3.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+      <fieldset className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
         <legend className="flex items-center gap-1.5 px-1 text-xs font-semibold tracking-wider text-navy-700 uppercase">
           <GraduationCap className="size-3.5 text-gold-600" aria-hidden />
           2. Data Akademik (Database Mahasiswa)
         </legend>
 
-        <div className="grid gap-3.5 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="programStudy" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="reg-programStudy" className="mb-1 block text-sm font-medium text-slate-700">
               Program Studi <span className="text-red-500">*</span>
             </label>
             <select
-              id="programStudy"
+              id="reg-programStudy"
               name="programStudy"
               defaultValue={v?.programStudy ?? "S1 Teknik Informatika"}
               className={cn(inputCls(Boolean(err.programStudy)), "bg-white")}
@@ -136,11 +136,11 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
           </div>
 
           <div>
-            <label htmlFor="academicAdvisorId" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="reg-academicAdvisorId" className="mb-1 block text-sm font-medium text-slate-700">
               Dosen Wali
             </label>
             <select
-              id="academicAdvisorId"
+              id="reg-academicAdvisorId"
               name="academicAdvisorId"
               defaultValue={defaultAdvisorId}
               className={cn(inputCls(Boolean(err.academicAdvisorId)), "bg-white")}
@@ -154,13 +154,13 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-2.5">
           <div>
-            <label htmlFor="semester" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="reg-semester" className="mb-1 block text-sm font-medium text-slate-700">
               Semester <span className="text-red-500">*</span>
             </label>
             <input
-              id="semester"
+              id="reg-semester"
               name="semester"
               type="number"
               min={1}
@@ -173,11 +173,11 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
           </div>
 
           <div>
-            <label htmlFor="gpa" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="reg-gpa" className="mb-1 block text-sm font-medium text-slate-700">
               IPK <span className="text-red-500">*</span>
             </label>
             <input
-              id="gpa"
+              id="reg-gpa"
               name="gpa"
               type="number"
               step="0.01"
@@ -191,11 +191,11 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
           </div>
 
           <div>
-            <label htmlFor="totalCredits" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="reg-totalCredits" className="mb-1 block text-sm font-medium text-slate-700">
               SKS Lulus <span className="text-red-500">*</span>
             </label>
             <input
-              id="totalCredits"
+              id="reg-totalCredits"
               name="totalCredits"
               type="number"
               min={0}
@@ -208,7 +208,7 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
           </div>
         </div>
 
-        <label className="flex items-start gap-2.5 pt-0.5 text-xs text-slate-600">
+        <label className="flex items-start gap-2 pt-0.5 text-xs text-slate-600">
           <input
             type="checkbox"
             name="mandatoryPassedAll"
@@ -223,18 +223,18 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
       </fieldset>
 
       {/* Bagian 3: Keamanan Akun */}
-      <fieldset className="space-y-3.5">
+      <fieldset className="space-y-3">
         <legend className="text-xs font-semibold tracking-wider text-navy-700 uppercase">
           3. Keamanan Akun
         </legend>
 
-        <div className="grid gap-3.5 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="password" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="reg-password" className="mb-1 block text-sm font-medium text-slate-700">
               Password <span className="text-red-500">*</span>
             </label>
             <input
-              id="password"
+              id="reg-password"
               name="password"
               type="password"
               autoComplete="new-password"
@@ -247,11 +247,11 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
           </div>
 
           <div>
-            <label htmlFor="confirmPassword" className="mb-1 block text-sm font-medium text-slate-700">
+            <label htmlFor="reg-confirmPassword" className="mb-1 block text-sm font-medium text-slate-700">
               Konfirmasi Password <span className="text-red-500">*</span>
             </label>
             <input
-              id="confirmPassword"
+              id="reg-confirmPassword"
               name="confirmPassword"
               type="password"
               autoComplete="new-password"

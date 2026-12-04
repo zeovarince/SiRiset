@@ -10,6 +10,15 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "4.5mb",
     },
   },
+  async redirects() {
+    return [
+      {
+        source: "/register",
+        destination: "/login?mode=register",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {

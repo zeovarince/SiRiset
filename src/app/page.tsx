@@ -9,7 +9,7 @@ export default function LandingPage() {
         <BrandMark />
         <div className="flex items-center gap-2.5">
           <Link
-            href="/register"
+            href="/login?mode=register"
             className="inline-flex items-center gap-1.5 rounded-lg bg-gold-500 px-4 py-2 text-sm font-semibold text-navy-900 hover:bg-gold-400"
           >
             <UserPlus className="size-4" aria-hidden />
@@ -43,7 +43,7 @@ export default function LandingPage() {
             Masuk ke SiRiset <ArrowRight className="size-4" />
           </Link>
           <Link
-            href="/register"
+            href="/login?mode=register"
             className="inline-flex items-center gap-2 rounded-lg border border-white/25 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"
           >
             <UserPlus className="size-4" aria-hidden />
