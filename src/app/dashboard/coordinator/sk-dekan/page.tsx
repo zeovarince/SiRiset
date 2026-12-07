@@ -69,7 +69,7 @@ export default async function SkDekanPage() {
           <table className="w-full min-w-[860px] border-collapse text-[11px] print:min-w-0">
             <thead className="bg-slate-100">
               <tr>
-                {["No", "NIM", "Nama Mahasiswa", "Judul Riset", "Dosen Peneliti (Ketua) / NIP", "No. Kontrak Hibah", "Konversi", "Mulai", "ID SIMPELMAS"].map(
+                {["No", "NIM", "Nama Mahasiswa", "Judul Riset", "Dosen Peneliti (Ketua) / NIP", "Ref. Kontrak / Skema", "Konversi", "Mulai", "ID SIMPELMAS"].map(
                   (h) => (
                     <th key={h} className="border border-slate-300 px-2 py-1.5 text-left font-semibold">
                       {h}
@@ -96,7 +96,9 @@ export default async function SkDekanPage() {
                       {r.leadLecturerName}
                       <span className="block font-mono text-[10px] text-slate-500">{r.leadLecturerNip}</span>
                     </td>
-                    <td className="border border-slate-300 px-2 py-1 font-mono">{r.grantContractNumber}</td>
+                    <td className="border border-slate-300 px-2 py-1 font-mono">
+                      {r.grantContractNumber === "NON-HIBAH" ? "—" : r.grantContractNumber}
+                    </td>
                     <td className="border border-slate-300 px-2 py-1 whitespace-nowrap">{r.conversion}</td>
                     <td className="border border-slate-300 px-2 py-1 whitespace-nowrap">{formatDate(new Date(r.startDate))}</td>
                     <td className="border border-slate-300 px-2 py-1 font-mono">

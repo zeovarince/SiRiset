@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Info } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileDown, Info } from "lucide-react";
 import { QuotaBadge } from "@/components/status-badge";
 import { SiakadVerification } from "@/components/siakad-verification";
 import { blockMessage, getApplyContext } from "@/lib/applications";
@@ -35,23 +35,34 @@ export default async function ApplyPage({ params }: { params: Promise<{ id: stri
           Formulir Pendaftaran MBKM Riset (Kode MK: MB04)
         </p>
         <h2 className="mt-2 text-lg leading-snug font-bold text-navy-800">{vacancy.title}</h2>
-        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-xs text-slate-500">Dosen Pembimbing</dt>
             <dd className="font-medium">{vacancy.lecturer.fullName}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">Nomor Kontrak Hibah</dt>
-            <dd className="font-mono font-medium">{vacancy.grantContractNumber}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-500">Batas Pendaftaran</dt>
+            <dt className="text-xs text-slate-500">Batas Pendaftaran &amp; Kuota</dt>
             <dd className="flex flex-wrap items-center gap-2 font-medium">
               {formatDate(vacancy.applicationEndDate)}
               <QuotaBadge remaining={ctx.remainingQuota} quota={vacancy.quota} />
             </dd>
           </div>
         </dl>
+        {vacancy.draftFileUrl && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-navy-200 bg-navy-50/60 px-3.5 py-2.5 text-xs text-navy-900">
+            <span>
+              <strong>Draft Kasaran Riset:</strong> {vacancy.draftFileName ?? "Draft_Riset.pdf"}
+            </span>
+            <a
+              href={`/api/vacancies/${vacancy.id}/draft`}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex items-center gap-1 font-semibold text-navy-700 hover:underline"
+            >
+              <FileDown className="size-3.5" aria-hidden /> Lihat / Unduh Draft
+            </a>
+          </div>
+        )}
       </section>
 
       <SiakadVerification result={eligibility} />
@@ -60,7 +71,14 @@ export default async function ApplyPage({ params }: { params: Promise<{ id: stri
         <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center">
           <Info className="size-4 shrink-0" aria-hidden />
           <p className="flex-1">{blockMessage(infoBlock)}</p>
-          {(infoBlock.code === "already-applied" || infoBlock.code === "active-elsewhere") && (
+          {infoBlock.code === "rejected-this-vacancy" ? (
+            <Link
+              href="/dashboard/student/vacancies"
+              className="inline-flex items-center gap-1 font-semibold text-amber-900 hover:underline"
+            >
+              Cari Topik Dosen Lain <ArrowRight className="size-4" />
+            </Link>
+          ) : (infoBlock.code === "already-applied" || infoBlock.code === "active-elsewhere") && (
             <Link
               href="/dashboard/student/tracker"
               className="inline-flex items-center gap-1 font-semibold text-amber-900 hover:underline"

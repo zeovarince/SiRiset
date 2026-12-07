@@ -57,6 +57,7 @@ export type ApprovalCertificate = NonNullable<Awaited<ReturnType<typeof buildCer
 export async function buildCertificate(applicationId: string) {
   const app = await loadApplication(applicationId);
   if (!app || !APPROVED_STATUSES.includes(app.status)) return null;
+  if (!app.proposalFileUrl) return null;
 
   const approvals = APPROVAL_ROLES.map((role) => app.approvals.find((a) => a.approverRole === role));
   if (approvals.some((a) => !a || a.status !== "APPROVED" || !a.decidedAt)) return null;
@@ -73,7 +74,7 @@ export async function buildCertificate(applicationId: string) {
     nim: app.student.nimNip,
     student: app.student.fullName,
     research: app.vacancy.title,
-    contract: app.vacancy.grantContractNumber,
+    contract: app.vacancy.grantContractNumber ?? "NON-HIBAH",
     proposalTitle: app.proposalTitle,
     conversion: app.conversionScheme,
     kp: app.includesKpConversion,

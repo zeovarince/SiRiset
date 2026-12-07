@@ -32,7 +32,7 @@ export default function LandingPage() {
           Riset dosen, pengalaman mahasiswa, <span className="text-gold-400">satu platform</span>.
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-navy-100">
-          SiRiset menghubungkan mahasiswa Teknik Informatika UTM dengan riset hibah LPPM — dari pendaftaran dan
+          SiRiset menghubungkan mahasiswa Teknik Informatika UTM dengan topik riset dosen — dari pendaftaran dan
           e-approval hingga logbook, monev, dan konversi nilai 20 SKS.
         </p>
         <div className="mt-8 flex flex-wrap items-center gap-3">

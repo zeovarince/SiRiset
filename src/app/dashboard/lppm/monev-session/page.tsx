@@ -140,7 +140,10 @@ export default async function MonevSessionPage({
                 </p>
                 <h3 className="mt-1 font-semibold text-navy-800">{selected.report!.reportTitle}</h3>
                 <p className="text-xs text-slate-500">
-                  {selected.app.vacancy.title} · <span className="font-mono">{selected.app.vacancy.grantContractNumber}</span>
+                  {selected.app.vacancy.title}
+                  {selected.app.vacancy.grantContractNumber ? (
+                    <> · <span className="font-mono">{selected.app.vacancy.grantContractNumber}</span></>
+                  ) : null}
                 </p>
               </div>
               <a

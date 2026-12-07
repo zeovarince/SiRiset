@@ -8,12 +8,25 @@ import { formatDateTime } from "@/lib/format";
  */
 export function ApprovalSheet({ cert, qr }: { cert: ApprovalCertificate; qr: { url: string; svg: string } }) {
   const { application: app } = cert;
+  const contractText = app.vacancy.grantContractNumber?.trim();
+  const schemeText = app.vacancy.grantScheme?.trim();
   const rows: [string, React.ReactNode][] = [
     ["Nama Mahasiswa", app.student.fullName],
     ["NIM", <span key="nim" className="font-mono">{app.student.nimNip}</span>],
-    ["IPK (SIAKAD)", Number(app.gpaAtApplication).toFixed(2)],
-    ["Judul Riset Hibah", app.vacancy.title],
-    ["Nomor Kontrak / Skema", <span key="k"><span className="font-mono">{app.vacancy.grantContractNumber}</span> · {app.vacancy.grantScheme}</span>],
+    ["IPK (SIAKAD Simulasi)", Number(app.gpaAtApplication).toFixed(2)],
+    ["Judul Topik Riset", app.vacancy.title],
+    ...(contractText || schemeText
+      ? ([
+          [
+            "Referensi Riset",
+            <span key="k">
+              {contractText ? <span className="font-mono">{contractText}</span> : null}
+              {contractText && schemeText ? " · " : null}
+              {schemeText ?? ""}
+            </span>,
+          ],
+        ] as [string, React.ReactNode][])
+      : []),
     ["Dosen Peneliti", app.vacancy.lecturer.fullName],
     ["Rencana Riset Mahasiswa", app.proposalTitle],
   ];

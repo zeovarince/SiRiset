@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import { AlertCircle, GraduationCap, Loader2, UserPlus } from "lucide-react";
+import { useActionState, useState } from "react";
+import { AlertCircle, Eye, EyeOff, GraduationCap, Loader2, UserPlus } from "lucide-react";
 import { registerStudentAction } from "@/app/actions/auth";
 import { PROGRAM_STUDIES, type RegisterState } from "@/lib/register-schema";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ const inputCls = (hasError?: boolean) =>
 
 export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
   const [state, formAction, pending] = useActionState<RegisterState, FormData>(registerStudentAction, {});
+  const [showPassword, setShowPassword] = useState(false);
   const v = state.values;
   const err = state.fieldErrors ?? {};
   const defaultAdvisorId = v?.academicAdvisorId ?? advisors[0]?.id ?? "";
@@ -47,6 +48,10 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
               name="nim"
               inputMode="numeric"
               autoComplete="username"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="next"
               required
               defaultValue={v?.nim ?? ""}
               placeholder="contoh: 240411100063"
@@ -75,16 +80,17 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="reg-email" className="mb-1 block text-sm font-medium text-slate-700">
-              Email Mahasiswa <span className="text-red-500">*</span>
+              Email Mahasiswa <span className="text-xs font-normal text-slate-400">(opsional)</span>
             </label>
             <input
               id="reg-email"
               name="email"
               type="email"
               autoComplete="email"
-              required
+              spellCheck={false}
+              enterKeyHint="next"
               defaultValue={v?.email ?? ""}
-              placeholder="nim@student.trunojoyo.ac.id"
+              placeholder="kosongkan untuk nim@student.trunojoyo.ac.id"
               className={inputCls(Boolean(err.email))}
             />
             {err.email && <p className="mt-1 text-xs text-red-600">{err.email}</p>}
@@ -112,8 +118,12 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
       <fieldset className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
         <legend className="flex items-center gap-1.5 px-1 text-xs font-semibold tracking-wider text-navy-700 uppercase">
           <GraduationCap className="size-3.5 text-gold-600" aria-hidden />
-          2. Data Akademik (Database Mahasiswa)
+          2. Data Akademik — SIAKAD (Simulasi / Dummy)
         </legend>
+        <p className="text-xs text-slate-500">
+          Nilai default (Status <strong>AKTIF</strong>, IPK ≥ 3,00, MK Wajib 100% lulus) langsung terhubung ke verifikasi
+          kelayakan SIAKAD Simulasi agar alur pendaftaran bisa langsung diuji.
+        </p>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
@@ -230,14 +240,26 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="reg-password" className="mb-1 block text-sm font-medium text-slate-700">
-              Password <span className="text-red-500">*</span>
-            </label>
+            <div className="mb-1 flex items-center justify-between">
+              <label htmlFor="reg-password" className="block text-sm font-medium text-slate-700">
+                Password <span className="text-red-500">*</span>
+              </label>
+              <button
+                type="button"
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((s) => !s)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-navy-700 hover:text-navy-900"
+              >
+                {showPassword ? <EyeOff className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}
+                {showPassword ? "Sembunyikan" : "Tampilkan"}
+              </button>
+            </div>
             <input
               id="reg-password"
               name="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               autoComplete="new-password"
+              enterKeyHint="next"
               minLength={8}
               required
               placeholder="minimal 8 karakter"
@@ -253,8 +275,9 @@ export function RegisterForm({ advisors }: { advisors: AdvisorOption[] }) {
             <input
               id="reg-confirmPassword"
               name="confirmPassword"
-              type="password"
+              type={showPassword ? "text" : "password"}
               autoComplete="new-password"
+              enterKeyHint="done"
               minLength={8}
               required
               placeholder="ulangi password"

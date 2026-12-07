@@ -55,3 +55,12 @@ body {
 :focus-visible {
   @apply outline-2 outline-offset-2 outline-gold-500;
 }
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

@@ -32,8 +32,8 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
-  MAHASISWA: "Mendaftar riset, mengisi logbook mingguan, mengunggah laporan kemajuan dan luaran.",
-  DOSEN_PENELITI: "Mempublikasikan lowongan riset hibah, menyeleksi pelamar, membimbing, dan menilai.",
+  MAHASISWA: "Mendaftar topik riset, mengunggah proposal & logbook mingguan, memantau Monev LPPM, serta luaran.",
+  DOSEN_PENELITI: "Mempublikasikan lowongan & draft kasaran riset, menyeleksi pelamar, membimbing, dan menilai.",
   DOSEN_WALI: "Memberikan e-approval akademik bagi mahasiswa bimbingan perwalian.",
   KAPRODI: "Memberikan e-approval tingkat program studi dan memantau capaian KPI.",
   KOORDINATOR_MBKM: "Memvalidasi peserta, sinkronisasi SIMPELMAS LPPM, dan mengunci konversi nilai.",
@@ -124,7 +124,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: "/dashboard/student/vacancies",
     label: "Katalog Lowongan Riset",
-    description: "Cari dan filter lowongan riset hibah LPPM yang dibuka dosen peneliti.",
+    description: "Cari topik riset dosen, unduh draft kasaran riset, dan daftar sesuai keahlian Anda.",
     icon: "search",
     phase: 1,
     roles: ["MAHASISWA"],
@@ -147,8 +147,8 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/dashboard/student/monev",
-    label: "Laporan Kemajuan",
-    description: "Unggah laporan kemajuan untuk sesi Monev LPPM pada minggu ke-8.",
+    label: "Monev & Laporan Kemajuan",
+    description: "Pantau status & jadwal Monev LPPM, unggah laporan kemajuan, serta lihat skor, catatan evaluasi, dan rekomendasi.",
     icon: "file-chart",
     phase: 6,
     roles: ["MAHASISWA"],
@@ -166,7 +166,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: "/dashboard/lecturer/vacancies",
     label: "Lowongan Riset Saya",
-    description: "Publikasikan dan kelola lowongan riset berbasis kontrak hibah LPPM.",
+    description: "Publikasikan dan kelola lowongan topik riset beserta berkas draft kasaran.",
     icon: "briefcase",
     phase: 1,
     roles: ["DOSEN_PENELITI"],

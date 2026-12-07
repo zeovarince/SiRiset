@@ -261,9 +261,10 @@ export async function registerStudentAction(_prev: RegisterState, formData: Form
   }
 
   const data = parsed.data;
+  const resolvedEmail = data.email ?? `${data.nim}@student.trunojoyo.ac.id`;
   const [existingNim, existingEmail] = await Promise.all([
     prisma.user.findUnique({ where: { nimNip: data.nim }, select: { id: true } }),
-    prisma.user.findUnique({ where: { email: data.email }, select: { id: true } }),
+    prisma.user.findUnique({ where: { email: resolvedEmail }, select: { id: true } }),
   ]);
 
   if (existingNim) {
@@ -314,7 +315,7 @@ export async function registerStudentAction(_prev: RegisterState, formData: Form
         data: {
           nimNip: data.nim,
           fullName: data.fullName,
-          email: data.email,
+          email: resolvedEmail,
           passwordHash,
           phoneNumber: data.phoneNumber ?? null,
           academicAdvisorId: advisorId,

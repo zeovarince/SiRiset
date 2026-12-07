@@ -19,49 +19,60 @@ export default async function StudentVacanciesPage({
   const user = await requireRole("MAHASISWA");
   const raw = await searchParams;
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
-  const filter = catalogFilterSchema.parse({ q: first(raw.q), scheme: first(raw.scheme), skill: first(raw.skill) });
+  const filter = catalogFilterSchema.parse({ q: first(raw.q), skill: first(raw.skill) });
 
   const [vacancies, skills, myApplications] = await Promise.all([
     listCatalog(filter),
     listCatalogSkills(),
     prisma.application.findMany({
       where: { studentId: user.id },
+      orderBy: { createdAt: "desc" },
       select: { vacancyId: true, status: true, vacancy: { select: { title: true } } },
     }),
   ]);
 
-  const statusByVacancy = new Map(myApplications.map((a) => [a.vacancyId, a.status]));
+  // Ambil status lamaran terbaru per lowongan (abaikan CANCELLED agar mahasiswa bisa mendaftar ulang).
+  const statusByVacancy = new Map<string, string>();
+  for (const a of myApplications) {
+    if (!statusByVacancy.has(a.vacancyId)) statusByVacancy.set(a.vacancyId, a.status);
+  }
   const activeElsewhere = myApplications.find((a) => (ACTIVE_STATUSES as string[]).includes(a.status));
+  const hasEndedBefore = !activeElsewhere && myApplications.some((a) => a.status === "REJECTED" || a.status === "CANCELLED");
 
-  const cards: { v: CardVacancy; state: ApplyState }[] = vacancies.map((v) => ({
-    v: {
-      id: v.id,
-      title: v.title,
-      description: v.description,
-      grantContractNumber: v.grantContractNumber,
-      grantScheme: v.grantScheme,
-      quota: v.quota,
-      remainingQuota: v.remainingQuota,
-      applicantCount: v.applicantCount,
-      skills: v.skills,
-      startLabel: formatDate(v.applicationStartDate),
-      deadlineLabel: formatDate(v.applicationEndDate),
-      daysLeft: v.daysLeft,
-      isOpenForApplication: v.isOpenForApplication,
-      lecturer: { fullName: v.lecturer.fullName, nimNip: v.lecturer.nimNip },
-    },
-    state: statusByVacancy.has(v.id)
-      ? statusByVacancy.get(v.id) === "REJECTED"
-        ? "rejected"
-        : "applied"
-      : activeElsewhere
-        ? "blocked"
-        : v.remainingQuota <= 0
-          ? "full"
-          : !v.isOpenForApplication
-            ? "not-started"
-            : "open",
-  }));
+  const cards: { v: CardVacancy; state: ApplyState }[] = vacancies.map((v) => {
+    const myStatus = statusByVacancy.get(v.id);
+    const state: ApplyState =
+      myStatus && myStatus !== "CANCELLED"
+        ? myStatus === "REJECTED"
+          ? "rejected"
+          : "applied"
+        : activeElsewhere
+          ? "blocked"
+          : v.remainingQuota <= 0
+            ? "full"
+            : !v.isOpenForApplication
+              ? "not-started"
+              : "open";
+    return {
+      v: {
+        id: v.id,
+        title: v.title,
+        description: v.description,
+        hasDraft: v.hasDraft,
+        draftFileName: v.draftFileName,
+        quota: v.quota,
+        remainingQuota: v.remainingQuota,
+        applicantCount: v.applicantCount,
+        skills: v.skills,
+        startLabel: formatDate(v.applicationStartDate),
+        deadlineLabel: formatDate(v.applicationEndDate),
+        daysLeft: v.daysLeft,
+        isOpenForApplication: v.isOpenForApplication,
+        lecturer: { fullName: v.lecturer.fullName, nimNip: v.lecturer.nimNip },
+      },
+      state,
+    };
+  });
 
   return (
     <div className="space-y-6">
@@ -71,10 +82,19 @@ export default async function StudentVacanciesPage({
         </p>
         <h2 className="mt-1 text-xl font-bold text-navy-800">Lowongan Riset Resmi Teknik Informatika</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Temukan proyek riset hibah dosen yang dapat dikonversi menjadi 20 SKS (MB04). Seluruh lowongan terverifikasi
-          kontrak hibah LPPM UTM.
+          Temukan topik riset dosen yang dapat dikonversi menjadi 20 SKS (MB04). Anda dapat mengunduh draft kasaran riset
+          dan langsung mendaftar tanpa harus mengunggah proposal di awal.
         </p>
       </div>
+
+      {hasEndedBefore && (
+        <div className="flex flex-col gap-3 rounded-xl border border-gold-300 bg-gold-50 px-4 py-3 text-sm text-navy-900 sm:flex-row sm:items-center">
+          <Info className="size-4 shrink-0 text-gold-700" aria-hidden />
+          <p className="flex-1">
+            Anda tidak memiliki pendaftaran aktif saat ini. Anda bebas memilih dan mendaftar pada topik riset dosen lain yang masih membuka kuota.
+          </p>
+        </div>
+      )}
 
       {activeElsewhere && (
         <div className="flex flex-col gap-3 rounded-xl border border-navy-200 bg-navy-50 px-4 py-3 text-sm text-navy-800 sm:flex-row sm:items-center">

@@ -3,6 +3,7 @@
  * Dipakai oleh halaman dasbor (Server Components/Actions) dan Route Handler /api/vacancies.
  */
 import type { ApplicationStatus, Prisma, VacancyStatus } from "@prisma/client";
+import type { CurrentUser } from "./auth";
 import { prisma } from "./prisma";
 import { daysUntil, endOfDayWIB, startOfDayWIB, todayWIB } from "./format";
 import { parseSkills, serializeSkills, type CatalogFilter, type VacancyInput } from "./vacancy-schema";
@@ -26,7 +27,7 @@ export async function getApplicationStats(vacancyIds: string[]): Promise<Map<str
 
   const rows = await prisma.application.groupBy({
     by: ["vacancyId", "status"],
-    where: { vacancyId: { in: vacancyIds } },
+    where: { vacancyId: { in: vacancyIds }, status: { not: "CANCELLED" } },
     _count: { _all: true },
   });
   for (const row of rows) {
@@ -66,8 +67,10 @@ export type CatalogVacancy = {
   id: string;
   title: string;
   description: string;
-  grantContractNumber: string;
-  grantScheme: string;
+  grantContractNumber: string | null;
+  grantScheme: string | null;
+  hasDraft: boolean;
+  draftFileName: string | null;
   quota: number;
   enrolledCount: number;
   applicantCount: number;
@@ -88,12 +91,11 @@ export async function listCatalog(filter: CatalogFilter = {}): Promise<CatalogVa
     status: "PUBLISHED",
     applicationEndDate: { gte: new Date() },
   };
-  if (filter.scheme) where.grantScheme = filter.scheme;
   if (filter.q) {
     where.OR = [
       { title: { contains: filter.q, mode: "insensitive" } },
+      { description: { contains: filter.q, mode: "insensitive" } },
       { lecturer: { fullName: { contains: filter.q, mode: "insensitive" } } },
-      { grantContractNumber: { contains: filter.q, mode: "insensitive" } },
     ];
   }
 
@@ -116,6 +118,8 @@ export async function listCatalog(filter: CatalogFilter = {}): Promise<CatalogVa
         description: v.description,
         grantContractNumber: v.grantContractNumber,
         grantScheme: v.grantScheme,
+        hasDraft: Boolean(v.draftFileUrl),
+        draftFileName: v.draftFileName,
         quota: v.quota,
         enrolledCount: s.accepted,
         applicantCount: s.applicants,
@@ -167,11 +171,13 @@ export async function listLecturerVacancies(lecturerId: string) {
 
 export class VacancyRuleError extends Error {}
 
+export type VacancyDraftMeta = { url: string; name: string };
+
 function toData(input: VacancyInput) {
   return {
     title: input.title,
-    grantContractNumber: input.grantContractNumber,
-    grantScheme: input.grantScheme,
+    grantContractNumber: input.grantContractNumber ?? null,
+    grantScheme: input.grantScheme ?? null,
     description: input.description,
     quota: input.quota,
     requiredSkills: serializeSkills(input.requiredSkills),
@@ -186,9 +192,22 @@ function assertPublishable(input: { applicationEndDate: string }) {
   }
 }
 
-export async function createVacancy(lecturerId: string, input: VacancyInput, status: Extract<VacancyStatus, "DRAFT" | "PUBLISHED">) {
+export async function createVacancy(
+  lecturerId: string,
+  input: VacancyInput,
+  status: Extract<VacancyStatus, "DRAFT" | "PUBLISHED">,
+  draft?: VacancyDraftMeta | null,
+) {
   if (status === "PUBLISHED") assertPublishable(input);
-  return prisma.researchVacancy.create({ data: { ...toData(input), lecturerId, status } });
+  return prisma.researchVacancy.create({
+    data: {
+      ...toData(input),
+      lecturerId,
+      status,
+      draftFileUrl: draft?.url ?? null,
+      draftFileName: draft?.name ?? null,
+    },
+  });
 }
 
 /**
@@ -199,6 +218,8 @@ export async function updateVacancy(
   vacancyId: string,
   input: VacancyInput,
   nextStatus?: Extract<VacancyStatus, "DRAFT" | "PUBLISHED">,
+  draft?: VacancyDraftMeta | null,
+  removeDraft = false,
 ) {
   const stats = (await getApplicationStats([vacancyId])).get(vacancyId)!;
   if (input.quota < stats.accepted) {
@@ -213,8 +234,34 @@ export async function updateVacancy(
       throw new VacancyRuleError("Kuota sudah terpenuhi — naikkan kuota terlebih dahulu untuk membuka kembali.");
     }
   }
+  const draftPatch = draft
+    ? { draftFileUrl: draft.url, draftFileName: draft.name }
+    : removeDraft
+      ? { draftFileUrl: null, draftFileName: null }
+      : {};
+
   return prisma.researchVacancy.update({
     where: { id: vacancyId },
-    data: { ...toData(input), ...(nextStatus ? { status: nextStatus } : {}) },
+    data: { ...toData(input), ...draftPatch, ...(nextStatus ? { status: nextStatus } : {}) },
   });
+}
+
+/** Hak akses unduh draft kasaran riset: lowongan DRAFT hanya pemilik/ADMIN; selain DRAFT semua pengguna terautentikasi. */
+export async function canAccessVacancyDraft(user: CurrentUser, vacancyId: string) {
+  const vacancy = await prisma.researchVacancy.findUnique({
+    where: { id: vacancyId },
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      lecturerId: true,
+      draftFileUrl: true,
+      draftFileName: true,
+    },
+  });
+  if (!vacancy || !vacancy.draftFileUrl) return null;
+  if (vacancy.status === "DRAFT" && vacancy.lecturerId !== user.id && user.activeRole !== "ADMIN") {
+    return null;
+  }
+  return vacancy;
 }

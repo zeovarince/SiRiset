@@ -12,6 +12,7 @@ import {
   getApplicationStats,
   updateVacancy,
 } from "@/lib/vacancies";
+import { UploadError, deleteStoredFile, readVacancyDraftUpload, saveUpload } from "@/lib/storage";
 import {
   vacancyInputSchema,
   vacancyIntentSchema,
@@ -26,8 +27,6 @@ function readForm(formData: FormData): VacancyFormValues {
   const str = (k: string) => String(formData.get(k) ?? "");
   return {
     title: str("title"),
-    grantContractNumber: str("grantContractNumber"),
-    grantScheme: str("grantScheme"),
     description: str("description"),
     quota: str("quota"),
     requiredSkills: formData.getAll("requiredSkills").map(String),
@@ -53,41 +52,74 @@ export async function saveVacancyAction(prev: VacancyFormState, formData: FormDa
   if (!intent.success) return { nonce, values, error: "Aksi formulir tidak dikenali." };
 
   const parsed = vacancyInputSchema.safeParse(values);
+  const fieldErrors: Partial<Record<VacancyField, string>> = {};
   if (!parsed.success) {
-    const fieldErrors: Partial<Record<VacancyField, string>> = {};
     for (const issue of parsed.error.issues) {
       const key = issue.path[0] as VacancyField;
       fieldErrors[key] ??= issue.message;
     }
+  }
+
+  let draftUpload: { bytes: Buffer; ext: "pdf" | "docx"; originalName: string } | null = null;
+  try {
+    draftUpload = await readVacancyDraftUpload(formData.get("draftFile"), "Draft kasaran riset");
+  } catch (err) {
+    if (!(err instanceof UploadError)) throw err;
+    fieldErrors.draftFile = err.message;
+  }
+
+  if (!parsed.success || fieldErrors.draftFile) {
     return { nonce, values, fieldErrors, error: "Periksa kembali isian yang ditandai." };
   }
 
+  const removeDraft = formData.get("removeDraft") === "on";
+  let savedDraftKey: string | null = null;
+
   try {
+    if (draftUpload) {
+      savedDraftKey = await saveUpload("vacancy-drafts", draftUpload.bytes, draftUpload.ext);
+    }
+    const draftMeta = savedDraftKey && draftUpload ? { url: savedDraftKey, name: draftUpload.originalName } : null;
+
     if (typeof vacancyId === "string" && vacancyId) {
       const existing = await loadOwnedVacancy(user, vacancyId);
-      if (!existing) return { nonce, values, error: "Lowongan tidak ditemukan atau bukan milik Anda." };
+      if (!existing) {
+        if (savedDraftKey) await deleteStoredFile(savedDraftKey);
+        return { nonce, values, error: "Lowongan tidak ditemukan atau bukan milik Anda." };
+      }
       const nextStatus = intent.data === "save" ? undefined : intent.data === "publish" ? "PUBLISHED" : "DRAFT";
-      await updateVacancy(existing.id, parsed.data, nextStatus);
+      await updateVacancy(existing.id, parsed.data, nextStatus, draftMeta, removeDraft && !draftMeta);
+      if ((draftMeta || removeDraft) && existing.draftFileUrl) {
+        await deleteStoredFile(existing.draftFileUrl);
+      }
       await recordAudit({
         userId: user.id,
         action: "VACANCY_UPDATE",
         entityName: "research_vacancies",
         entityId: existing.id,
-        payload: { ...parsed.data, status: nextStatus ?? existing.status },
+        payload: {
+          ...parsed.data,
+          status: nextStatus ?? existing.status,
+          hasDraft: Boolean(draftMeta ? true : removeDraft ? false : existing.draftFileUrl),
+        },
       });
     } else {
-      if (intent.data === "save") return { nonce, values, error: "Aksi formulir tidak dikenali." };
+      if (intent.data === "save") {
+        if (savedDraftKey) await deleteStoredFile(savedDraftKey);
+        return { nonce, values, error: "Aksi formulir tidak dikenali." };
+      }
       const status = intent.data === "publish" ? "PUBLISHED" : "DRAFT";
-      const created = await createVacancy(user.id, parsed.data, status);
+      const created = await createVacancy(user.id, parsed.data, status, draftMeta);
       await recordAudit({
         userId: user.id,
         action: "VACANCY_CREATE",
         entityName: "research_vacancies",
         entityId: created.id,
-        payload: { ...parsed.data, status },
+        payload: { ...parsed.data, status, hasDraft: Boolean(draftMeta) },
       });
     }
   } catch (err) {
+    if (savedDraftKey) await deleteStoredFile(savedDraftKey);
     if (err instanceof VacancyRuleError) return { nonce, values, error: err.message };
     throw err;
   }
