@@ -42,6 +42,7 @@ enum ApplicationStatus {
   IN_PROGRESS
   COMPLETED
   REJECTED
+  CANCELLED
 }
 
 enum ApprovalRole {
@@ -141,10 +142,12 @@ model Student {
 model ResearchVacancy {
   id                   String        @id @default(uuid())
   lecturerId           String        @map("lecturer_id")
-  grantContractNumber  String        @map("grant_contract_number")
-  grantScheme          String        @map("grant_scheme")
+  grantContractNumber  String?       @map("grant_contract_number")
+  grantScheme          String?       @map("grant_scheme")
   title                String
   description          String
+  draftFileUrl         String?       @map("draft_file_url")
+  draftFileName        String?       @map("draft_file_name")
   quota                Int
   requiredSkills       String        @map("required_skills")
   applicationStartDate DateTime      @map("application_start_date")
@@ -167,7 +170,7 @@ model Application {
   gpaAtApplication        Decimal           @db.Decimal(3, 2) @map("gpa_at_application")
   mandatoryCoursesPassed  Boolean           @default(true) @map("mandatory_courses_passed")
   proposalTitle           String            @map("proposal_title")
-  proposalFileUrl         String            @map("proposal_file_url")
+  proposalFileUrl         String?           @map("proposal_file_url")
   conversionScheme        String            @default("MB04") @map("conversion_scheme")
   includesKpConversion    Boolean           @default(false) @map("includes_kp_conversion")
   status                  ApplicationStatus @default(SUBMITTED)
@@ -190,7 +193,7 @@ model Application {
   assessment      GradeAssessment?
   syncLogs        SimpelmasSyncLog[]
 
-  @@unique([vacancyId, studentId]) // NFR-05: cegah duplikasi pengajuan
+  @@index([vacancyId, studentId]) // memungkinkan re-apply setelah CANCELLED; aturan 1 aktif ditegakkan di transaksi
   @@index([vacancyId])
   @@index([studentId])
   @@index([status])

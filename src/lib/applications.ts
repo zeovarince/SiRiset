@@ -27,6 +27,7 @@ export class ApplicationRuleError extends Error {}
 export type BlockReason =
   | { code: "not-eligible" }
   | { code: "already-applied"; applicationId: string; status: ApplicationStatus }
+  | { code: "rejected-this-vacancy"; applicationId: string }
   | { code: "active-elsewhere"; vacancyTitle: string }
   | { code: "vacancy-closed" }
   | { code: "not-started"; startsAt: Date }
@@ -42,8 +43,9 @@ export async function getApplyContext(student: Pick<CurrentUser, "id" | "nimNip"
 
   const [eligibility, existing, activeElsewhere, accepted] = await Promise.all([
     checkEligibility(student.nimNip),
-    prisma.application.findUnique({
-      where: { vacancyId_studentId: { vacancyId, studentId: student.id } },
+    prisma.application.findFirst({
+      where: { vacancyId, studentId: student.id },
+      orderBy: { createdAt: "desc" },
       select: { id: true, status: true },
     }),
     prisma.application.findFirst({
@@ -55,20 +57,30 @@ export async function getApplyContext(student: Pick<CurrentUser, "id" | "nimNip"
 
   const now = new Date();
   let block: BlockReason | null = null;
-  if (existing) block = { code: "already-applied", applicationId: existing.id, status: existing.status };
-  else if (activeElsewhere) block = { code: "active-elsewhere", vacancyTitle: activeElsewhere.vacancy.title };
-  else if (vacancy.status !== "PUBLISHED" || vacancy.applicationEndDate < now) block = { code: "vacancy-closed" };
-  else if (vacancy.applicationStartDate > now) block = { code: "not-started", startsAt: vacancy.applicationStartDate };
-  else if (accepted >= vacancy.quota) block = { code: "quota-full" };
-  else if (!eligibility.eligible) block = { code: "not-eligible" };
+  if (existing && existing.status === "REJECTED") {
+    block = { code: "rejected-this-vacancy", applicationId: existing.id };
+  } else if (existing && existing.status !== "CANCELLED") {
+    block = { code: "already-applied", applicationId: existing.id, status: existing.status };
+  } else if (activeElsewhere) {
+    block = { code: "active-elsewhere", vacancyTitle: activeElsewhere.vacancy.title };
+  } else if (vacancy.status !== "PUBLISHED" || vacancy.applicationEndDate < now) {
+    block = { code: "vacancy-closed" };
+  } else if (vacancy.applicationStartDate > now) {
+    block = { code: "not-started", startsAt: vacancy.applicationStartDate };
+  } else if (accepted >= vacancy.quota) {
+    block = { code: "quota-full" };
+  } else if (!eligibility.eligible) {
+    block = { code: "not-eligible" };
+  }
 
   return { vacancy, eligibility, block, remainingQuota: Math.max(0, vacancy.quota - accepted) };
 }
 
 const BLOCK_MESSAGES: Record<BlockReason["code"], string> = {
-  "not-eligible": "Tolak otomatis: prasyarat akademik SIAKAD belum terpenuhi (BR-03).",
+  "not-eligible": "Tolak otomatis: prasyarat akademik SIAKAD (Simulasi) belum terpenuhi (BR-03).",
   "already-applied": "Anda sudah mendaftar pada lowongan riset ini.",
-  "active-elsewhere": "Anda masih memiliki pendaftaran aktif pada riset lain (FR-03.1: satu riset per periode).",
+  "rejected-this-vacancy": "Lamaran Anda pada topik riset ini sebelumnya ditolak. Anda tetap dapat memilih dan mendaftar pada topik dosen lain.",
+  "active-elsewhere": "Anda masih memiliki pendaftaran aktif pada riset lain (FR-03.1: satu riset aktif per periode).",
   "vacancy-closed": "Pendaftaran lowongan riset ini sudah ditutup.",
   "not-started": "Pendaftaran lowongan riset ini belum dibuka.",
   "quota-full": "Kuota lowongan riset ini sudah terpenuhi.",
@@ -79,14 +91,14 @@ export function blockMessage(block: BlockReason): string {
 }
 
 /**
- * Ajukan pendaftaran satu pintu. Verifikasi SIAKAD dijalankan ulang di server (fail fast),
- * berkas proposal disimpan privat, dan sla_deadline = +7 hari kerja.
+ * Ajukan pendaftaran awal (tanpa kewajiban proposal PDF — proposal diunggah di tahap pengajuan pasca-seleksi).
+ * Verifikasi SIAKAD dijalankan ulang di server (fail fast), dan sla_deadline = +7 hari kerja.
  */
 export async function submitApplication(params: {
   student: Pick<CurrentUser, "id" | "nimNip">;
   vacancyId: string;
   input: ApplicationInput;
-  proposalPdf: Buffer;
+  proposalPdf?: Buffer | null;
 }): Promise<{ id: string; slaDeadline: Date; eligibility: Extract<EligibilityResult, { found: true }> }> {
   const ctx = await getApplyContext(params.student, params.vacancyId);
   if (!ctx) throw new ApplicationRuleError("Lowongan riset tidak ditemukan.");
@@ -94,17 +106,28 @@ export async function submitApplication(params: {
   const eligibility = ctx.eligibility;
   if (!eligibility.found || !eligibility.eligible) throw new ApplicationRuleError(blockMessage({ code: "not-eligible" }));
 
-  const fileKey = await savePdf("proposals", params.proposalPdf);
+  const fileKey = params.proposalPdf ? await savePdf("proposals", params.proposalPdf) : null;
   const now = new Date();
   const slaDeadline = addWorkingDays(now, SELECTION_SLA_WORKING_DAYS);
 
   try {
     const created = await prisma.$transaction(async (tx) => {
       // Cek ulang di dalam transaksi untuk mencegah race condition (double submit).
-      const active = await tx.application.count({
-        where: { studentId: params.student.id, status: { in: ACTIVE_STATUSES } },
-      });
+      const [active, existingSame] = await Promise.all([
+        tx.application.count({
+          where: { studentId: params.student.id, status: { in: ACTIVE_STATUSES } },
+        }),
+        tx.application.findFirst({
+          where: { vacancyId: params.vacancyId, studentId: params.student.id, status: { not: "CANCELLED" } },
+          select: { id: true, status: true },
+        }),
+      ]);
       if (active > 0) throw new ApplicationRuleError(BLOCK_MESSAGES["active-elsewhere"]);
+      if (existingSame) {
+        throw new ApplicationRuleError(
+          existingSame.status === "REJECTED" ? BLOCK_MESSAGES["rejected-this-vacancy"] : BLOCK_MESSAGES["already-applied"],
+        );
+      }
 
       return tx.application.create({
         data: {
@@ -125,10 +148,109 @@ export async function submitApplication(params: {
     return { ...created, eligibility };
   } catch (err) {
     // Hapus berkas yatim bila penyimpanan data gagal.
-    await deleteStoredFile(fileKey);
+    if (fileKey) await deleteStoredFile(fileKey);
     if (err instanceof Error && "code" in err && err.code === "P2002") {
       throw new ApplicationRuleError(BLOCK_MESSAGES["already-applied"]);
     }
+    throw err;
+  }
+}
+
+/**
+ * Mahasiswa membatalkan pendaftaran selama status masih SUBMITTED (menunggu seleksi dosen).
+ * Setelah CANCELLED, mahasiswa langsung dapat melamar topik dosen lain atau mendaftar ulang.
+ */
+export async function cancelApplication(params: {
+  studentId: string;
+  applicationId: string;
+  reason?: string;
+}) {
+  return prisma.$transaction(async (tx) => {
+    const app = await tx.application.findUnique({
+      where: { id: params.applicationId },
+      select: { id: true, studentId: true, status: true, vacancy: { select: { title: true } } },
+    });
+    if (!app || app.studentId !== params.studentId) {
+      throw new ApplicationRuleError("Pendaftaran tidak ditemukan.");
+    }
+    if (app.status !== "SUBMITTED") {
+      throw new ApplicationRuleError(
+        "Pendaftaran hanya dapat dibatalkan selama masih menunggu keputusan seleksi Dosen Peneliti.",
+      );
+    }
+
+    const updated = await tx.application.updateMany({
+      where: { id: app.id, studentId: params.studentId, status: "SUBMITTED" },
+      data: {
+        status: "CANCELLED",
+        selectionNotes: params.reason?.trim() || "Dibatalkan oleh mahasiswa sebelum seleksi dosen.",
+        selectionDecidedAt: new Date(),
+      },
+    });
+    if (updated.count === 0) {
+      throw new ApplicationRuleError("Status pendaftaran sudah berubah dan tidak dapat dibatalkan.");
+    }
+    return { id: app.id, status: "CANCELLED" as const, vacancyTitle: app.vacancy.title };
+  });
+}
+
+/**
+ * Tahap Pengajuan Pasca-Seleksi: mahasiswa mengunggah Proposal PDF setelah berstatus DOSEN_ACCEPTED.
+ * Validasi magic bytes dilakukan oleh pemanggil (readPdfUpload); setelah berkas tersimpan,
+ * Parallel Fork 3 pihak E-Approval (Dosen Wali, Dosen Peneliti, Kaprodi) langsung dibuat atomik.
+ */
+export async function uploadApplicationProposal(params: {
+  studentId: string;
+  applicationId: string;
+  proposalPdf: Buffer;
+  proposalTitle?: string;
+  includesKpConversion?: boolean;
+}) {
+  const existing = await prisma.application.findUnique({
+    where: { id: params.applicationId },
+    select: {
+      id: true,
+      studentId: true,
+      status: true,
+      proposalFileUrl: true,
+      proposalTitle: true,
+      includesKpConversion: true,
+    },
+  });
+  if (!existing || existing.studentId !== params.studentId) {
+    throw new ApplicationRuleError("Pendaftaran tidak ditemukan.");
+  }
+  if (existing.status !== "DOSEN_ACCEPTED") {
+    throw new ApplicationRuleError("Unggah proposal tahap pengajuan hanya tersedia setelah diterima Dosen Peneliti.");
+  }
+  if (existing.proposalFileUrl) {
+    throw new ApplicationRuleError("Proposal PDF sudah diunggah sebelumnya dan sedang dalam proses E-Approval.");
+  }
+
+  const fileKey = await savePdf("proposals", params.proposalPdf);
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const updated = await tx.application.updateMany({
+        where: { id: existing.id, studentId: params.studentId, status: "DOSEN_ACCEPTED", proposalFileUrl: null },
+        data: {
+          proposalFileUrl: fileKey,
+          ...(params.proposalTitle ? { proposalTitle: params.proposalTitle } : {}),
+          ...(params.includesKpConversion !== undefined ? { includesKpConversion: params.includesKpConversion } : {}),
+        },
+      });
+      if (updated.count === 0) {
+        throw new ApplicationRuleError("Proposal sudah diunggah sebelumnya.");
+      }
+
+      // Syarat proposal terpenuhi → picu PARALLEL FORK E-Approval 3 pihak.
+      await forkApprovals(tx, existing.id).catch((err) => {
+        throw err instanceof ApprovalRuleError ? new ApplicationRuleError(err.message) : err;
+      });
+
+      return { id: existing.id, proposalFileUrl: fileKey };
+    });
+  } catch (err) {
+    await deleteStoredFile(fileKey);
     throw err;
   }
 }
@@ -181,14 +303,17 @@ export async function decideApplication(params: {
       select: { id: true, status: true },
     });
 
-    // FR-04.1/04.2 — PARALLEL FORK: buat 3 permintaan e-approval sekaligus (atomik dengan penerimaan).
-    if (params.input.decision === "ACCEPT") {
+    // FR-04.1/04.2 — PARALLEL FORK: hanya dibuat otomatis bila proposal PDF sudah tersedia;
+    // bila proposal belum diunggah (alur baru: proposal diunggah di tahap pengajuan pasca-seleksi),
+    // fork 3 pihak akan dipicu saat mahasiswa mengunggah proposal di /dashboard/student/tracker.
+    const needsProposal = params.input.decision === "ACCEPT" && !app.proposalFileUrl;
+    if (params.input.decision === "ACCEPT" && app.proposalFileUrl) {
       await forkApprovals(tx, app.id).catch((err) => {
         throw err instanceof ApprovalRuleError ? new ApplicationRuleError(err.message) : err;
       });
     }
 
-    return { ...updated, studentName: app.student.fullName, vacancyId: app.vacancyId, vacancyClosed };
+    return { ...updated, studentName: app.student.fullName, vacancyId: app.vacancyId, vacancyClosed, needsProposal };
   });
 }
 

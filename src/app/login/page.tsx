@@ -79,8 +79,8 @@ export default async function LoginPage({
             Satu pintu untuk seluruh siklus <span className="text-gold-400">MBKM Riset</span>.
           </h1>
           <p className="mt-4 max-w-md text-navy-100">
-            Lowongan riset hibah, pendaftaran, e-approval simultan, logbook mingguan, monev LPPM, hingga konversi
-            nilai 20 SKS — terintegrasi tanpa berkas kertas.
+            Lowongan topik &amp; draft kasaran riset, pendaftaran, e-approval simultan, logbook mingguan, monev LPPM,
+            hingga konversi nilai 20 SKS — terintegrasi tanpa berkas kertas.
           </p>
         </div>
         <p className="text-xs text-navy-300">

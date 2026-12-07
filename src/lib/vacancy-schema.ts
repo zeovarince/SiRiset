@@ -82,14 +82,19 @@ export const vacancyInputSchema = z
       .min(10, "Judul riset minimal 10 karakter.")
       .max(255, "Judul riset maksimal 255 karakter."),
     grantContractNumber: z
-      .string({ required_error: "Nomor kontrak hibah wajib diisi." })
+      .string()
       .trim()
-      .min(5, "Nomor kontrak hibah terlalu pendek.")
       .max(100, "Nomor kontrak hibah maksimal 100 karakter.")
-      .regex(/^[\w.\-]+(\/[\w.\-]+)+$/, "Format nomor kontrak tidak valid, contoh: 042/UN46.4.1/PT/2026."),
-    grantScheme: z.enum(GRANT_SCHEMES, {
-      errorMap: () => ({ message: "Pilih skema hibah yang tersedia." }),
-    }),
+      .optional()
+      .nullable()
+      .transform((v) => (v && v.length > 0 ? v : null)),
+    grantScheme: z
+      .string()
+      .trim()
+      .max(120, "Skema hibah maksimal 120 karakter.")
+      .optional()
+      .nullable()
+      .transform((v) => (v && v.length > 0 ? v : null)),
     description: z
       .string({ required_error: "Deskripsi riset wajib diisi." })
       .trim()
@@ -110,7 +115,7 @@ export const vacancyInputSchema = z
   });
 
 export type VacancyInput = z.infer<typeof vacancyInputSchema>;
-export type VacancyField = keyof VacancyInput;
+export type VacancyField = keyof VacancyInput | "draftFile";
 
 /** Aksi submit formulir lowongan. */
 export const vacancyIntentSchema = z.enum(["publish", "draft", "save"]);
@@ -119,8 +124,6 @@ export type VacancyIntent = z.infer<typeof vacancyIntentSchema>;
 /** Nilai formulir mentah (untuk mengisi ulang formulir saat validasi gagal). */
 export type VacancyFormValues = {
   title: string;
-  grantContractNumber: string;
-  grantScheme: string;
   description: string;
   quota: string;
   requiredSkills: string[];
@@ -139,7 +142,6 @@ export type VacancyFormState = {
 /** Filter katalog mahasiswa (query string). */
 export const catalogFilterSchema = z.object({
   q: z.string().trim().max(100).optional().catch(undefined),
-  scheme: z.enum(GRANT_SCHEMES).optional().catch(undefined),
   skill: z.string().trim().max(40).optional().catch(undefined),
 });
 export type CatalogFilter = z.infer<typeof catalogFilterSchema>;

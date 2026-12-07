@@ -25,11 +25,13 @@ export const registerStudentSchema = z
       .min(3, "Nama lengkap minimal 3 karakter.")
       .max(120, "Nama lengkap maksimal 120 karakter."),
     email: z
-      .string({ required_error: "Email wajib diisi." })
+      .string()
       .trim()
       .toLowerCase()
-      .email("Format email tidak valid.")
-      .max(160, "Email terlalu panjang."),
+      .max(160, "Email terlalu panjang.")
+      .refine((v) => v === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "Format email tidak valid.")
+      .optional()
+      .transform((v) => (v && v.length > 0 ? v : undefined)),
     phoneNumber: z
       .string()
       .trim()

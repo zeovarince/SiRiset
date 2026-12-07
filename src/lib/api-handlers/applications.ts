@@ -37,7 +37,8 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return fail(422, "Validasi gagal.", parsed.error.flatten().fieldErrors);
 
   try {
-    const pdf = await readPdfUpload(form.get("proposal"), "Proposal ringkas");
+    const rawProposal = form.get("proposal");
+    const pdf = rawProposal instanceof File && rawProposal.size > 0 ? await readPdfUpload(rawProposal, "Proposal ringkas") : null;
     const result = await submitApplication({ student: user, vacancyId: vacancyId.data, input: parsed.data, proposalPdf: pdf });
     await recordAudit({
       userId: user.id,

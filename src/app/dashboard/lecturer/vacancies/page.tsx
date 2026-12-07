@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertCircle, Briefcase, CheckCircle2, Pencil, Send, Trash2, Users, XCircle } from "lucide-react";
+import { AlertCircle, Briefcase, CheckCircle2, FileDown, Pencil, Send, Trash2, Users, XCircle } from "lucide-react";
 import { QuotaBadge, VacancyStatusBadge } from "@/components/status-badge";
 import { requireRole } from "@/lib/auth";
 import { daysUntil, formatDate, toDateInputValue, todayWIB } from "@/lib/format";
@@ -38,8 +38,6 @@ function emptyDefaults(): VacancyFormValues {
   const today = todayWIB();
   return {
     title: "",
-    grantContractNumber: "",
-    grantScheme: "",
     description: "",
     quota: String(QUOTA_MAX),
     requiredSkills: [],
@@ -54,13 +52,13 @@ function toEditing(v: LecturerVacancy): EditingVacancy {
     status: v.status,
     applicantCount: v.applicantCount,
     title: v.title,
-    grantContractNumber: v.grantContractNumber,
-    grantScheme: v.grantScheme,
     description: v.description,
     quota: String(v.quota),
     requiredSkills: v.skills,
     applicationStartDate: toDateInputValue(v.applicationStartDate),
     applicationEndDate: toDateInputValue(v.applicationEndDate),
+    hasDraft: Boolean(v.draftFileUrl),
+    draftFileName: v.draftFileName,
   };
 }
 
@@ -122,7 +120,7 @@ export default async function LecturerVacanciesPage({
       <div>
         <h2 className="text-xl font-bold text-navy-800">Manajemen Lowongan Riset</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Publikasikan penawaran riset hibah LPPM secara resmi, pantau pendaftar, dan kelola kuota mahasiswa.
+          Publikasikan topik riset MBKM beserta draft kasaran riset secara resmi, pantau pendaftar, dan kelola kuota mahasiswa.
         </p>
       </div>
 
@@ -187,8 +185,19 @@ export default async function LecturerVacanciesPage({
                     <tr key={v.id} className={cn("align-top", editingRow?.id === v.id && "bg-gold-50/50")}>
                       <td className="max-w-md px-5 py-4">
                         <p className="line-clamp-2 font-medium text-slate-900">{v.title}</p>
-                        <p className="mt-1 font-mono text-xs text-slate-500">{v.grantContractNumber}</p>
-                        <p className="text-xs text-slate-500">{v.grantScheme}</p>
+                        {v.draftFileUrl ? (
+                          <a
+                            href={`/api/vacancies/${v.id}/draft`}
+                            target="_blank"
+                            rel="noopener"
+                            className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-navy-50 px-2 py-0.5 text-xs font-medium text-navy-700 hover:bg-navy-100"
+                          >
+                            <FileDown className="size-3.5" aria-hidden />
+                            <span className="max-w-60 truncate">{v.draftFileName ?? "Draft kasaran riset"}</span>
+                          </a>
+                        ) : (
+                          <p className="mt-1 text-xs text-slate-400">Belum ada berkas draft kasaran</p>
+                        )}
                       </td>
                       <td className="px-3 py-4 whitespace-nowrap text-slate-600">
                         <p>

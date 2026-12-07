@@ -90,12 +90,12 @@ export async function forkApprovals(tx: Tx, applicationId: string) {
 }
 
 /**
- * Lengkapi fork untuk pendaftaran DOSEN_ACCEPTED yang belum memiliki 3 baris approval
- * (mis. diterima sebelum modul Fase 3 aktif). Idempoten, dipanggil sebelum membaca antrean.
+ * Lengkapi fork untuk pendaftaran DOSEN_ACCEPTED yang SUDAH mengunggah proposal PDF
+ * namun belum memiliki 3 baris approval. Idempoten, dipanggil sebelum membaca antrean.
  */
 export async function backfillApprovalForks() {
   const missing = await prisma.application.findMany({
-    where: { status: "DOSEN_ACCEPTED" },
+    where: { status: "DOSEN_ACCEPTED", proposalFileUrl: { not: null } },
     select: { id: true, _count: { select: { approvals: true } } },
   });
   for (const app of missing.filter((a) => a._count.approvals < APPROVAL_ROLES.length)) {
@@ -124,13 +124,13 @@ const queueInclude = {
   },
 } satisfies Prisma.ApplicationApprovalInclude;
 
-/** Filter antrean: approval PENDING milik user pada konteks peran aktifnya. */
+/** Filter antrean: approval PENDING milik user pada konteks peran aktifnya (hanya jika proposal PDF sudah diunggah). */
 function queueWhere(userId: string, role: ApprovalRole): Prisma.ApplicationApprovalWhereInput {
   return {
     approverId: userId,
     approverRole: role,
     status: "PENDING",
-    application: { status: { in: APPROVAL_OPEN_STATUSES } },
+    application: { status: { in: APPROVAL_OPEN_STATUSES }, proposalFileUrl: { not: null } },
   };
 }
 
@@ -188,10 +188,13 @@ export async function decideApproval(params: {
   const result = await prisma.$transaction(async (tx) => {
     const approval = await tx.applicationApproval.findUnique({
       where: { id: params.approvalId },
-      include: { application: { select: { id: true, status: true, student: { select: { fullName: true } } } } },
+      include: { application: { select: { id: true, status: true, proposalFileUrl: true, student: { select: { fullName: true } } } } },
     });
     if (!approval || approval.approverId !== params.actor.id || approval.approverRole !== params.actor.activeRole) {
       throw new ApprovalRuleError("Berkas tidak ditemukan pada antrean e-approval peran aktif Anda.");
+    }
+    if (!approval.application.proposalFileUrl) {
+      throw new ApprovalRuleError("Mahasiswa belum mengunggah berkas Proposal PDF untuk tahap pengajuan.");
     }
     if (approval.status !== "PENDING") throw new ApprovalRuleError("Anda sudah memberikan keputusan untuk berkas ini.");
     if (!APPROVAL_OPEN_STATUSES.includes(approval.application.status)) {

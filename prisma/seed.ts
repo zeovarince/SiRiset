@@ -265,12 +265,27 @@ async function seedResearchData(ids: Map<string, string>) {
   const bain = id("197905202005012002");
   const ilyas = id("220411100088");
 
+  const SEED_VACANCY_TITLES = [
+    "Pengembangan Model Klasifikasi Citra Medis Berbasis Arsitektur Vision Transformer untuk Deteksi Dini Tumor Otak",
+    "Rancang Bangun Framework Otomasi Rekayasa Proses Bisnis Berbasis BPMN 2.0 dan Integrasi Layanan Kampus Cerdas",
+  ];
+
   // Bersihkan data demo lama (cascade menghapus approvals, logbook, dll.)
   await prisma.application.deleteMany({
-    where: { vacancy: { grantContractNumber: { in: ["042/UN46.4.1/PT/2026", "088/UN46.4.1/PT/2026"] } } },
+    where: {
+      OR: [
+        { vacancy: { title: { in: SEED_VACANCY_TITLES } } },
+        { vacancy: { grantContractNumber: { in: ["042/UN46.4.1/PT/2026", "088/UN46.4.1/PT/2026"] } } },
+      ],
+    },
   });
   await prisma.researchVacancy.deleteMany({
-    where: { grantContractNumber: { in: ["042/UN46.4.1/PT/2026", "088/UN46.4.1/PT/2026"] } },
+    where: {
+      OR: [
+        { title: { in: SEED_VACANCY_TITLES } },
+        { grantContractNumber: { in: ["042/UN46.4.1/PT/2026", "088/UN46.4.1/PT/2026"] } },
+      ],
+    },
   });
 
   const now = new Date();
@@ -280,15 +295,32 @@ async function seedResearchData(ids: Map<string, string>) {
   const startDate = new Date(`${now.getFullYear()}-${pad(now.getMonth() + 1)}-01T00:00:00.000+07:00`);
   const endDate = new Date(`${next.getFullYear()}-${pad(next.getMonth() + 1)}-28T23:59:59.999+07:00`);
 
+  const vitDraftKey = await writeDemoPdf("vacancy-drafts/00000000-0000-4000-8000-000000000001.pdf", [
+    "Draft Kasaran & Gambaran Umum Riset MBKM",
+    "Topik : Klasifikasi Citra Medis Vision Transformer (ViT) Tumor Otak",
+    "Dosen : Dr. Mula'ab, S.Si., M.Kom.",
+    "Ruang Lingkup : Kurasi MRI, fine-tuning ViT-B/16, evaluasi F1/AUC, draf artikel.",
+    "Target Luaran : Artikel Jurnal Sinta 2 / Prosiding Bereputasi.",
+  ]);
+
+  const bpmnDraftKey = await writeDemoPdf("vacancy-drafts/00000000-0000-4000-8000-000000000002.pdf", [
+    "Draft Kasaran & Gambaran Umum Riset MBKM",
+    "Topik : Otomasi Rekayasa Proses Bisnis Berbasis BPMN 2.0",
+    "Dosen : Dr. Rika Yunitarini, ST., MT.",
+    "Ruang Lingkup : Pemodelan As-Is/To-Be, workflow engine, integrasi REST API.",
+    "Target Luaran : Prototipe Web & Artikel Prosiding/Jurnal Nasional.",
+  ]);
+
   const vacancyVit = await prisma.researchVacancy.create({
     data: {
       lecturerId: mulaab,
-      grantContractNumber: "042/UN46.4.1/PT/2026",
-      grantScheme: "Penelitian Mandiri LPPM UTM",
-      title:
-        "Pengembangan Model Klasifikasi Citra Medis Berbasis Arsitektur Vision Transformer untuk Deteksi Dini Tumor Otak",
+      grantContractNumber: null,
+      grantScheme: null,
+      title: SEED_VACANCY_TITLES[0],
       description:
         "Riset pengembangan model Vision Transformer (ViT) untuk klasifikasi citra MRI otak guna mendukung deteksi dini tumor.\n\nTugas mahasiswa:\n1. Kurasi & augmentasi dataset MRI\n2. Pelatihan dan fine-tuning model ViT\n3. Evaluasi metrik (akurasi, F1, AUC)\n4. Penulisan artikel ilmiah",
+      draftFileUrl: vitDraftKey,
+      draftFileName: "Draft_Kasaran_ViT_Tumor_Otak.pdf",
       quota: 4,
       requiredSkills: "Python, PyTorch, Deep Learning, Image Processing",
       applicationStartDate: startDate,
@@ -300,12 +332,13 @@ async function seedResearchData(ids: Map<string, string>) {
   await prisma.researchVacancy.create({
     data: {
       lecturerId: rika,
-      grantContractNumber: "088/UN46.4.1/PT/2026",
-      grantScheme: "Penelitian Terapan Fakultas Teknik",
-      title:
-        "Rancang Bangun Framework Otomasi Rekayasa Proses Bisnis Berbasis BPMN 2.0 dan Integrasi Layanan Kampus Cerdas",
+      grantContractNumber: null,
+      grantScheme: null,
+      title: SEED_VACANCY_TITLES[1],
       description:
         "Riset terapan perancangan framework otomasi proses bisnis kampus berbasis notasi BPMN 2.0, termasuk pemodelan As-Is/To-Be, implementasi workflow engine, dan integrasi REST API layanan kampus.",
+      draftFileUrl: bpmnDraftKey,
+      draftFileName: "Draft_Kasaran_Otomasi_BPMN2.pdf",
       quota: 3,
       requiredSkills: "Next.js, Analisis Proses Bisnis, REST API",
       applicationStartDate: startDate,
@@ -373,7 +406,7 @@ async function seedResearchData(ids: Map<string, string>) {
         approvals: { include: { approver: { select: { nimNip: true } } } },
       },
     });
-    if (ilyasFull) {
+    if (ilyasFull && ilyasFull.proposalFileUrl) {
       const order = ["DOSEN_WALI", "DOSEN_PENELITI", "KAPRODI"] as const;
       const ordered = order.map((r) => ilyasFull.approvals.find((a) => a.approverRole === r)!);
       const pdfBytes = await readStoredFile(ilyasFull.proposalFileUrl);
@@ -386,7 +419,7 @@ async function seedResearchData(ids: Map<string, string>) {
         nim: ilyasFull.student.nimNip,
         student: ilyasFull.student.fullName,
         research: ilyasFull.vacancy.title,
-        contract: ilyasFull.vacancy.grantContractNumber,
+        contract: ilyasFull.vacancy.grantContractNumber ?? "NON-HIBAH",
         proposalTitle: ilyasFull.proposalTitle,
         conversion: ilyasFull.conversionScheme,
         kp: ilyasFull.includesKpConversion,
@@ -407,8 +440,8 @@ async function seedResearchData(ids: Map<string, string>) {
     leadLecturerNip: mulaabUser.nimNip,
     leadLecturerName: mulaabUser.fullName,
     researchTitle: vacancyVit.title,
-    grantContractNumber: vacancyVit.grantContractNumber,
-    grantScheme: vacancyVit.grantScheme,
+    grantContractNumber: vacancyVit.grantContractNumber ?? "NON-HIBAH",
+    grantScheme: vacancyVit.grantScheme ?? "Riset Mandiri Dosen",
     startDate: toDateInputValue(validatedAt),
     academicPeriod: academicPeriod(validatedAt).code,
     facultyCode: "FT",
@@ -427,7 +460,7 @@ async function seedResearchData(ids: Map<string, string>) {
     },
   });
 
-  console.log("  ✔ 2 lowongan riset hibah LPPM (PUBLISHED)");
+  console.log("  ✔ 2 lowongan riset MBKM + draft kasaran PDF (PUBLISHED)");
   console.log("  ✔ 1 pendaftaran aktif: Ilyas → riset Vision Transformer (IN_PROGRESS, tersinkron SIMPELMAS)");
 }
 
@@ -624,6 +657,12 @@ async function writeDemoAssets() {
   const dir = path.resolve(process.cwd(), "demo-assets");
   await mkdir(dir, { recursive: true });
   const files: Record<string, string[]> = {
+    "Draft_Kasaran_Riset_Dosen.pdf": [
+      "Draft Kasaran & Gambaran Awal Topik Riset MBKM",
+      "Program Studi S1 Teknik Informatika - Universitas Trunodjoyo Madura",
+      "Ruang Lingkup : Latar belakang, dataset awal, metodologi, dan ekspektasi luaran.",
+      "Berkas contoh unggahan draft kasaran lowongan dosen untuk demonstrasi SiRiset.",
+    ],
     "Proposal_Reno_Syaelendra_ViT.pdf": [
       "Proposal Ringkas MBKM Riset",
       "Mahasiswa : Reno Syaelendra (NIM 240411100020)",

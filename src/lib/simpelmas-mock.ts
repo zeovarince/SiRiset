@@ -40,24 +40,25 @@ export type SimpelmasBatchResponse = {
 
 export class SimpelmasUnavailableError extends Error {}
 
-/** ID peserta di SIMPELMAS bersifat stabil per (NIM, nomor kontrak) — sinkron ulang tidak membuat duplikat. */
+/** ID peserta di SIMPELMAS bersifat stabil per (NIM, referensi/judul riset) — sinkron ulang tidak membuat duplikat. */
 function simpelmasIdFor(p: SimpelmasParticipant) {
   const year = p.startDate.slice(0, 4);
-  const hash = createHash("sha256").update(`${p.nim}|${p.grantContractNumber}`).digest("hex").slice(0, 6).toUpperCase();
+  const ref = p.grantContractNumber && p.grantContractNumber !== "NON-HIBAH" ? p.grantContractNumber : p.researchTitle;
+  const hash = createHash("sha256").update(`${p.nim}|${ref}`).digest("hex").slice(0, 6).toUpperCase();
   return `SMP-${year}-${hash}`;
 }
 
 function validate(p: SimpelmasParticipant): string | null {
-  if (!/^\d{12}$/.test(p.nim)) return "NIM harus 12 digit.";
+  if (!/^\d{8,20}$/.test(p.nim)) return "NIM harus berupa 8–20 digit angka.";
   if (!/^\d{18}$/.test(p.leadLecturerNip)) return "NIP Dosen Ketua harus 18 digit.";
-  if (!p.grantContractNumber.includes("/")) return "Nomor kontrak hibah tidak dikenali LPPM.";
+  if (!p.researchTitle.trim()) return "Judul riset tidak boleh kosong.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.startDate)) return "Tanggal mulai tidak valid.";
   return null;
 }
 
 /** Kirim batch peserta ke SIMPELMAS (mock: latensi jaringan ± 400 ms, validasi skema per baris). */
 export async function pushParticipants(request: SimpelmasBatchRequest): Promise<SimpelmasBatchResponse> {
-  if (process.env.SIMPELMAS_API_MOCK_ENABLED !== "true") {
+  if (process.env.SIMPELMAS_API_MOCK_ENABLED === "false") {
     throw new SimpelmasUnavailableError(
       'Integrasi SIMPELMAS live belum dikonfigurasi. Set SIMPELMAS_API_MOCK_ENABLED="true" untuk mode mock.',
     );

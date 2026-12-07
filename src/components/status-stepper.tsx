@@ -1,7 +1,7 @@
-import { Check, RotateCcw, X } from "lucide-react";
+import { Ban, Check, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type StepState = "done" | "current" | "pending" | "failed" | "revision";
+export type StepState = "done" | "current" | "pending" | "failed" | "revision" | "cancelled";
 
 export type Step = {
   title: string;
@@ -15,6 +15,7 @@ const STATE_LABEL: Record<StepState, string> = {
   pending: "Menunggu",
   failed: "Ditolak",
   revision: "Perlu Revisi",
+  cancelled: "Dibatalkan",
 };
 
 /** Stepper status alur To-Be — horizontal di layar lebar, vertikal di ponsel. */
@@ -47,6 +48,7 @@ export function StatusStepper({ steps }: { steps: Step[] }) {
                 step.state === "pending" && "bg-slate-100 text-slate-400",
                 step.state === "failed" && "bg-red-500 text-white",
                 step.state === "revision" && "bg-orange-500 text-white shadow-[0_0_0_4px_rgba(249,115,22,0.25)]",
+                step.state === "cancelled" && "bg-slate-400 text-white",
               )}
             >
               {step.state === "done" ? (
@@ -55,6 +57,8 @@ export function StatusStepper({ steps }: { steps: Step[] }) {
                 <X className="size-4" aria-hidden />
               ) : step.state === "revision" ? (
                 <RotateCcw className="size-4" aria-hidden />
+              ) : step.state === "cancelled" ? (
+                <Ban className="size-4" aria-hidden />
               ) : (
                 i + 1
               )}
@@ -63,8 +67,8 @@ export function StatusStepper({ steps }: { steps: Step[] }) {
               <p
                 className={cn(
                   "text-sm font-semibold",
-                  step.state === "pending"
-                    ? "text-slate-400"
+                  step.state === "pending" || step.state === "cancelled"
+                    ? "text-slate-500"
                     : step.state === "failed"
                       ? "text-red-700"
                       : step.state === "revision"
@@ -83,6 +87,7 @@ export function StatusStepper({ steps }: { steps: Step[] }) {
                   step.state === "pending" && "text-slate-400",
                   step.state === "failed" && "text-red-600",
                   step.state === "revision" && "text-orange-600",
+                  step.state === "cancelled" && "text-slate-500",
                 )}
               >
                 {STATE_LABEL[step.state]}

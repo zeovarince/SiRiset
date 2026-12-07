@@ -38,10 +38,26 @@ export function SiakadVerification({ result }: { result: EligibilityResult }) {
           <ShieldX className="mt-0.5 size-5 shrink-0 text-red-600" aria-hidden />
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold tracking-wide uppercase opacity-80">
-            Verifikasi Kelayakan Akademik Otomatis (SIAKAD UTM)
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-semibold tracking-wide uppercase opacity-85">
+              Verifikasi Kelayakan Akademik Otomatis — SIAKAD UTM
+            </p>
+            <span
+              className={cn(
+                "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase ring-1 ring-inset",
+                eligible
+                  ? "bg-white/80 text-green-800 ring-green-600/30"
+                  : "bg-white/80 text-red-800 ring-red-600/30",
+              )}
+            >
+              SIAKAD (Simulasi / Dummy)
+            </span>
+          </div>
           <p className="mt-1 font-semibold">{summary.join(" | ")}</p>
+          <p className="mt-0.5 text-xs opacity-80">
+            Sumber data: {result.sourceLabel}. Untuk demo <em>fail-fast</em> IPK rendah, gunakan akun uji NIM{" "}
+            <span className="font-mono font-semibold">230411100999</span>.
+          </p>
           {!eligible && (
             <p className="mt-2 text-sm">
               <strong>Tolak otomatis (Fail Fast — BR-03):</strong> prasyarat akademik belum terpenuhi sehingga formulir

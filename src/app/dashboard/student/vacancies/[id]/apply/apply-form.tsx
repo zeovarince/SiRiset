@@ -1,14 +1,12 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
-import { AlertCircle, FileText, Loader2, Send, Upload, X } from "lucide-react";
+import { AlertCircle, FileCheck2, Loader2, Send } from "lucide-react";
 import { submitApplicationAction } from "@/app/actions/applications";
 import { CONVERSION_SCHEMES, type ApplicationField, type ApplyFormState } from "@/lib/application-schema";
 import { cn } from "@/lib/utils";
-
-const MAX_MB = 4;
 
 const inputCls = (invalid?: boolean) =>
   cn(
@@ -17,10 +15,6 @@ const inputCls = (invalid?: boolean) =>
       ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
       : "border-slate-300 focus:border-navy-500 focus:ring-navy-500/20",
   );
-
-function formatSize(bytes: number) {
-  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
-}
 
 function SubmitButton({ disabled }: { disabled: boolean }) {
   const { pending } = useFormStatus();
@@ -31,37 +25,19 @@ function SubmitButton({ disabled }: { disabled: boolean }) {
       className="inline-flex items-center justify-center gap-2 rounded-lg bg-navy-800 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-navy-700 disabled:cursor-not-allowed disabled:opacity-50"
     >
       {pending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-      Submit Pendaftaran Sekarang
+      Daftar Riset Sekarang
     </button>
   );
 }
 
-/** Formulir pendaftaran satu pintu — sekali submit, 100% paperless (Solusi PP4). */
+/** Formulir pendaftaran awal — cukup judul/rencana singkat & paket konversi; Proposal PDF diunggah pasca-diterima dosen. */
 export function ApplyForm({ vacancyId, disabled }: { vacancyId: string; disabled: boolean }) {
   const [state, formAction] = useActionState<ApplyFormState, FormData>(
     submitApplicationAction.bind(null, vacancyId),
     { nonce: 0 },
   );
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
   const fe: Partial<Record<ApplicationField, string>> = state.fieldErrors ?? {};
   const v = state.values;
-  const proposalError = fileError ?? fe.proposal;
-
-  function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0] ?? null;
-    setFileError(null);
-    if (f && !f.name.toLowerCase().endsWith(".pdf")) setFileError("Berkas harus berformat .PDF.");
-    else if (f && f.size > MAX_MB * 1024 * 1024) setFileError(`Ukuran berkas melebihi ${MAX_MB} MB.`);
-    setFile(f);
-  }
-
-  function clearFile() {
-    if (fileRef.current) fileRef.current.value = "";
-    setFile(null);
-    setFileError(null);
-  }
 
   return (
     <form
@@ -71,8 +47,10 @@ export function ApplyForm({ vacancyId, disabled }: { vacancyId: string; disabled
       className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
     >
       <div>
-        <h3 className="font-semibold text-navy-800">Kelengkapan Berkas Rencana Riset</h3>
-        <p className="text-xs text-slate-500">Single submit — 100% paperless, tanpa map fisik maupun formulir Google Drive terpisah.</p>
+        <h3 className="font-semibold text-navy-800">Formulir Minat &amp; Rencana Awal Riset</h3>
+        <p className="text-xs text-slate-500">
+          Cukup lengkapi judul rencana riset &amp; paket konversi SKS untuk diseleksi Dosen Peneliti. Proposal PDF baru diunggah pada tahap pengajuan setelah Anda diterima.
+        </p>
       </div>
 
       {state.error && (
@@ -85,7 +63,7 @@ export function ApplyForm({ vacancyId, disabled }: { vacancyId: string; disabled
       <fieldset disabled={disabled} className="space-y-5 disabled:opacity-60">
         <div>
           <label htmlFor="proposalTitle" className="mb-1.5 block text-sm font-medium text-slate-700">
-            1. Judul Rencana Riset Mahasiswa
+            1. Judul / Rencana Singkat Riset Mahasiswa
           </label>
           <input
             id="proposalTitle"
@@ -132,58 +110,22 @@ export function ApplyForm({ vacancyId, disabled }: { vacancyId: string; disabled
             <span>
               <span className="font-medium text-slate-800">3. Konversi Kerja Praktik (KP 2 SKS terpisah)</span>
               <span className="block text-xs text-slate-500">
-                BR-02: topik & laporan KP wajib berbeda dari proyek utama riset MBKM (no output duplication policy).
+                BR-02: topik &amp; laporan KP wajib berbeda dari proyek utama riset MBKM (no output duplication policy).
               </span>
             </span>
           </label>
         </div>
 
-        <div>
-          <p className="mb-1.5 text-sm font-medium text-slate-700">4. Unggah Proposal Ringkas (.PDF, maks {MAX_MB} MB)</p>
-          <input
-            ref={fileRef}
-            id="proposal"
-            name="proposal"
-            type="file"
-            accept="application/pdf,.pdf"
-            onChange={onFileChange}
-            className="sr-only"
-            aria-invalid={Boolean(proposalError) || undefined}
-          />
-          {file ? (
-            <div
-              className={cn(
-                "flex items-center gap-3 rounded-lg border px-3 py-2.5",
-                proposalError ? "border-red-300 bg-red-50" : "border-slate-200 bg-white",
-              )}
-            >
-              <FileText className="size-5 shrink-0 text-red-500" aria-hidden />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-slate-800">{file.name}</p>
-                <p className="text-xs text-slate-500">{formatSize(file.size)}</p>
-              </div>
-              <button
-                type="button"
-                onClick={clearFile}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
-              >
-                <X className="size-3.5" /> Hapus
-              </button>
-            </div>
-          ) : (
-            <label
-              htmlFor="proposal"
-              className={cn(
-                "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-6 text-center text-sm transition hover:border-navy-400 hover:bg-navy-50/50",
-                proposalError ? "border-red-300 bg-red-50/50" : "border-slate-300",
-              )}
-            >
-              <Upload className="size-6 text-slate-400" aria-hidden />
-              <span className="font-medium text-navy-700">Pilih berkas proposal</span>
-              <span className="text-xs text-slate-500">PDF, maksimal {MAX_MB} MB</span>
-            </label>
-          )}
-          {proposalError && <p className="mt-1 text-xs text-red-600">{proposalError}</p>}
+        <div className="flex items-start gap-3 rounded-xl border border-navy-200 bg-navy-50/70 p-4 text-xs text-navy-900">
+          <FileCheck2 className="mt-0.5 size-5 shrink-0 text-navy-700" aria-hidden />
+          <div>
+            <p className="font-semibold text-navy-900">Proposal PDF belum wajib di tahap ini</p>
+            <p className="mt-0.5 leading-relaxed text-navy-800">
+              Anda tidak perlu mengunggah proposal saat mendaftar awal. Setelah Dosen Peneliti menerima lamaran Anda,
+              formulir unggah Proposal PDF (maks 4 MB) akan terbuka otomatis di menu{" "}
+              <strong>Status Pendaftaran</strong> sebagai syarat masuk ke E-Approval 3 pihak.
+            </p>
+          </div>
         </div>
       </fieldset>
 
@@ -191,7 +133,7 @@ export function ApplyForm({ vacancyId, disabled }: { vacancyId: string; disabled
         <Link href="/dashboard/student/vacancies" className="text-center text-sm text-slate-500 hover:text-slate-700">
           Batal
         </Link>
-        <SubmitButton disabled={disabled || Boolean(fileError)} />
+        <SubmitButton disabled={disabled} />
       </div>
     </form>
   );

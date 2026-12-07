@@ -64,7 +64,7 @@ export default async function ApprovalsPage({
           ? { status: siakad.record.status, semester: siakad.record.semester, mandatoryPercent: siakad.mandatory.percent }
           : null,
         researchTitle: app.vacancy.title,
-        contract: app.vacancy.grantContractNumber,
+        contract: app.vacancy.grantContractNumber ?? null,
         lecturerName: app.vacancy.lecturer.fullName,
         proposalTitle: app.proposalTitle,
         courses: list,
@@ -175,7 +175,7 @@ export default async function ApprovalsPage({
           <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
             <Inbox className="size-10 text-slate-300" aria-hidden />
             <p className="mt-3 font-medium text-slate-700">Tidak ada berkas yang menunggu persetujuan Anda</p>
-            <p className="mt-1 text-sm text-slate-500">Berkas baru muncul otomatis saat Dosen Peneliti menerima pelamar.</p>
+            <p className="mt-1 text-sm text-slate-500">Berkas baru muncul otomatis setelah pelamar diterima dosen dan mengunggah proposal PDF.</p>
           </div>
         ) : (
           <div className="space-y-3">

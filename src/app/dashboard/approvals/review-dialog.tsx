@@ -14,7 +14,7 @@ export type ReviewItem = {
   student: { name: string; nim: string; gpa: string };
   siakad: { status: string; semester: number; mandatoryPercent: number } | null;
   researchTitle: string;
-  contract: string;
+  contract: string | null;
   lecturerName: string;
   proposalTitle: string;
   courses: { code: string; name: string; credits: number }[];
@@ -119,7 +119,7 @@ export function ReviewDialog({ item }: { item: ReviewItem }) {
                   <dd className="font-mono text-xs text-slate-500">NIM {item.student.nim}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-500">IPK · SIAKAD</dt>
+                  <dt className="text-xs text-slate-500">IPK · SIAKAD (Simulasi)</dt>
                   <dd className="font-semibold text-slate-900 tabular-nums">{item.student.gpa}</dd>
                   {item.siakad && (
                     <dd className="text-xs text-green-700">
@@ -128,9 +128,9 @@ export function ReviewDialog({ item }: { item: ReviewItem }) {
                   )}
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="text-xs text-slate-500">Judul Riset Hibah</dt>
+                  <dt className="text-xs text-slate-500">Judul Topik Riset</dt>
                   <dd className="font-medium text-slate-900">{item.researchTitle}</dd>
-                  <dd className="font-mono text-xs text-slate-500">{item.contract}</dd>
+                  {item.contract && <dd className="font-mono text-xs text-slate-500">{item.contract}</dd>}
                 </div>
                 <div className="sm:col-span-2">
                   <dt className="text-xs text-slate-500">Rencana Riset Mahasiswa</dt>

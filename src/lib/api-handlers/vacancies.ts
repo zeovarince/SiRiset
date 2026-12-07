@@ -28,7 +28,6 @@ export async function GET(req: NextRequest) {
   const { page, limit } = paginationSchema.parse({ page: sp.get("page") ?? undefined, limit: sp.get("limit") ?? undefined });
   const filter = catalogFilterSchema.parse({
     q: sp.get("search") ?? undefined,
-    scheme: sp.get("grantScheme") ?? undefined,
     skill: sp.get("skill") ?? undefined,
   });
 
@@ -41,9 +40,9 @@ export async function GET(req: NextRequest) {
     data: items.map((v) => ({
       id: v.id,
       title: v.title,
-      grantContractNumber: v.grantContractNumber,
-      grantScheme: v.grantScheme,
       description: v.description,
+      draftFileName: v.draftFileName,
+      draftDownloadUrl: v.hasDraft ? `/api/vacancies/${v.id}/draft` : null,
       quota: v.quota,
       enrolledCount: v.enrolledCount,
       remainingQuota: v.remainingQuota,

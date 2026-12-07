@@ -155,7 +155,7 @@ export default async function SyncSimpelmasPage({
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-2 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <h3 className="font-semibold text-navy-800">Payload Data Peserta (NIM, Nama, NIP Dosen Ketua, Judul Riset, Nomor Hibah)</h3>
+          <h3 className="font-semibold text-navy-800">Payload Data Peserta (NIM, Nama, NIP Dosen Ketua, Judul Riset)</h3>
           <a
             href="/api/coordinator/sk-dekan-export"
             download
@@ -178,7 +178,7 @@ export default async function SyncSimpelmasPage({
                 <tr>
                   <th className="px-5 py-3">NIM / Nama</th>
                   <th className="px-3 py-3">Dosen Ketua (NIP)</th>
-                  <th className="px-3 py-3">Judul Riset / Nomor Hibah</th>
+                  <th className="px-3 py-3">Judul Riset</th>
                   <th className="px-3 py-3">Mulai</th>
                   <th className="px-5 py-3">Status SIMPELMAS</th>
                 </tr>
@@ -196,7 +196,9 @@ export default async function SyncSimpelmasPage({
                     </td>
                     <td className="max-w-sm px-3 py-3">
                       <p className="line-clamp-2 text-slate-800">{r.participant.researchTitle}</p>
-                      <p className="font-mono text-xs text-slate-500">{r.participant.grantContractNumber}</p>
+                      {r.participant.grantContractNumber && r.participant.grantContractNumber !== "NON-HIBAH" && (
+                        <p className="font-mono text-xs text-slate-500">{r.participant.grantContractNumber}</p>
+                      )}
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap text-slate-600">{formatDate(new Date(r.participant.startDate))}</td>
                     <td className="px-5 py-3">

@@ -35,7 +35,7 @@ export type EligibilityCheck = {
 };
 
 export type EligibilityResult =
-  | { found: false; eligible: false; nim: string; message: string; checks: [] }
+  | { found: false; eligible: false; nim: string; message: string; checks: []; isSimulated: boolean }
   | {
       found: true;
       eligible: boolean;
@@ -44,6 +44,8 @@ export type EligibilityResult =
       mandatory: { total: number; passed: number; percent: number; failed: MandatoryCourse[] };
       checks: EligibilityCheck[];
       checkedAt: Date;
+      isSimulated: boolean;
+      sourceLabel: string;
     };
 
 /** Mata kuliah wajib dasar S1 Teknik Informatika UTM semester 1–4 (simulasi kurikulum). */
@@ -108,42 +110,77 @@ const RECORDS: Record<string, AcademicRecord> = {
   },
 };
 
-async function fetchAcademicRecord(nim: string): Promise<AcademicRecord | null> {
+async function fetchAcademicRecord(nim: string): Promise<{ record: AcademicRecord; sourceLabel: string } | null> {
   const dbStudent = await prisma.student.findUnique({
     where: { nim },
     include: { user: { select: { fullName: true } } },
   });
   if (dbStudent) {
     return {
-      nim: dbStudent.nim,
-      name: dbStudent.user.fullName,
-      programStudy: dbStudent.programStudy,
-      semester: dbStudent.semester,
-      status: dbStudent.academicStatus,
-      gpa: Number(dbStudent.gpa),
-      totalCredits: dbStudent.totalCredits,
-      failedMandatoryCodes: dbStudent.failedMandatoryCodes,
+      record: {
+        nim: dbStudent.nim,
+        name: dbStudent.user.fullName,
+        programStudy: dbStudent.programStudy,
+        semester: dbStudent.semester,
+        status: dbStudent.academicStatus,
+        gpa: Number(dbStudent.gpa),
+        totalCredits: dbStudent.totalCredits,
+        failedMandatoryCodes: dbStudent.failedMandatoryCodes,
+      },
+      sourceLabel: "SIAKAD UTM (Simulasi/Dummy — Database Mahasiswa SiRiset)",
     };
   }
 
-  if (process.env.SIAKAD_API_MOCK_ENABLED !== "true") {
-    throw new Error("Integrasi SIAKAD live belum dikonfigurasi. Set SIAKAD_API_MOCK_ENABLED=\"true\" untuk mode mock.");
+  if (process.env.SIAKAD_API_MOCK_ENABLED === "false") {
+    throw new Error('Integrasi SIAKAD live belum dikonfigurasi. Set SIAKAD_API_MOCK_ENABLED="true" untuk mode simulasi.');
   }
-  return RECORDS[nim] ?? null;
+
+  if (RECORDS[nim]) {
+    return {
+      record: RECORDS[nim],
+      sourceLabel: "SIAKAD UTM (Simulasi/Dummy)",
+    };
+  }
+
+  // Fallback otomatis untuk akun MAHASISWA yang terdaftar di tabel `users` namun belum memiliki baris `students`:
+  // berikan profil dummy default (AKTIF, IPK 3.50, MK wajib 100% lulus) agar alur langsung dapat diuji.
+  const registeredUser = await prisma.user.findUnique({
+    where: { nimNip: nim },
+    include: { roles: { select: { roleCode: true } } },
+  });
+  if (registeredUser && registeredUser.roles.some((r) => r.roleCode === "MAHASISWA")) {
+    return {
+      record: {
+        nim,
+        name: registeredUser.fullName,
+        programStudy: PRODI,
+        semester: 5,
+        status: "AKTIF",
+        gpa: 3.5,
+        totalCredits: 86,
+        failedMandatoryCodes: [],
+      },
+      sourceLabel: "SIAKAD UTM (Simulasi/Dummy — Profil Default)",
+    };
+  }
+
+  return null;
 }
 
-/** Jalankan tiga cek kelayakan BR-03 terhadap data SIAKAD. */
+/** Jalankan tiga cek kelayakan BR-03 terhadap data SIAKAD (Simulasi/Dummy). */
 export async function checkEligibility(nim: string): Promise<EligibilityResult> {
-  const record = await fetchAcademicRecord(nim);
-  if (!record) {
+  const fetched = await fetchAcademicRecord(nim);
+  if (!fetched) {
     return {
       found: false,
       eligible: false,
       nim,
-      message: `NIM ${nim} tidak ditemukan pada data SIAKAD. Hubungi bagian akademik Fakultas Teknik.`,
+      message: `NIM ${nim} tidak ditemukan pada data SIAKAD (Simulasi/Dummy). Hubungi bagian akademik Fakultas Teknik.`,
       checks: [],
+      isSimulated: true,
     };
   }
+  const { record, sourceLabel } = fetched;
 
   const courses: MandatoryCourse[] = MANDATORY_COURSES.map((c) => ({
     ...c,
@@ -191,5 +228,7 @@ export async function checkEligibility(nim: string): Promise<EligibilityResult> 
     mandatory: { total: courses.length, passed: passedCount, percent, failed },
     checks,
     checkedAt: new Date(),
+    isSimulated: true,
+    sourceLabel,
   };
 }

@@ -65,9 +65,13 @@ export const APPLICATION_STATUS: Record<string, { label: string; tone: Tone }> =
   IN_PROGRESS: { label: "Riset Aktif", tone: "success" },
   COMPLETED: { label: "Selesai", tone: "neutral" },
   REJECTED: { label: "Ditolak", tone: "danger" },
+  CANCELLED: { label: "Dibatalkan", tone: "neutral" },
 };
 
-export function ApplicationStatusBadge({ status }: { status: string }) {
+export function ApplicationStatusBadge({ status, hasProposal }: { status: string; hasProposal?: boolean }) {
+  if (status === "DOSEN_ACCEPTED" && hasProposal === false) {
+    return <StatusBadge tone="warning">Diterima · Unggah Proposal</StatusBadge>;
+  }
   const s = APPLICATION_STATUS[status] ?? { label: status, tone: "neutral" as const };
   return <StatusBadge tone={s.tone}>{s.label}</StatusBadge>;
 }

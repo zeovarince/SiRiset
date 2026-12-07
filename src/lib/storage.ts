@@ -21,7 +21,7 @@ export const MAX_PDF_BYTES = MAX_PDF_MB * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // NFR-06: 2 MB untuk gambar/bukti logbook
 
 const DEFAULT_BUCKET = "siriset-uploads";
-const KEY_PATTERN = /^[a-z-]+\/[0-9a-f-]{36}\.(pdf|png|jpg)$/;
+const KEY_PATTERN = /^[a-z-]+\/[0-9a-f-]{36}\.(pdf|png|jpg|docx)$/;
 
 function localRoot(): string {
   const custom = process.env["UPLOAD_DIR"]?.trim();
@@ -30,13 +30,14 @@ function localRoot(): string {
 }
 
 export type StorageDriver = "vercel-blob" | "supabase" | "local";
-export type StorageCategory = "proposals" | "reports" | "outputs" | "logbooks";
-export type StoredExt = "pdf" | "png" | "jpg";
+export type StorageCategory = "proposals" | "reports" | "outputs" | "logbooks" | "vacancy-drafts";
+export type StoredExt = "pdf" | "png" | "jpg" | "docx";
 
 export const CONTENT_TYPES: Record<StoredExt, string> = {
   pdf: "application/pdf",
   png: "image/png",
   jpg: "image/jpeg",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 };
 
 export class UploadError extends Error {}
@@ -107,7 +108,56 @@ function sniff(bytes: Buffer): StoredExt | null {
   if (bytes.subarray(0, 5).toString("latin1") === "%PDF-") return "pdf";
   if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
+  // DOCX adalah arsip ZIP (PK\x03\x04) yang memuat entri XML OpenXML (word/ & [Content_Types].xml)
+  if (
+    bytes.length >= 30 &&
+    bytes[0] === 0x50 &&
+    bytes[1] === 0x4b &&
+    bytes[2] === 0x03 &&
+    bytes[3] === 0x04 &&
+    bytes.includes(Buffer.from("[Content_Types].xml", "latin1")) &&
+    bytes.includes(Buffer.from("word/", "latin1"))
+  ) {
+    return "docx";
+  }
   return null;
+}
+
+/** Bersihkan nama berkas asli untuk tampilan & Content-Disposition agar aman dari karakter kontrol/path traversal. */
+export function sanitizeDisplayFilename(name: string, fallback: string): string {
+  const base = path.basename(name).replace(/[^\w.\- ()]/g, "_").replace(/\s+/g, " ").trim();
+  return base.length > 0 ? base.slice(0, 120) : fallback;
+}
+
+/**
+ * Validasi berkas draft kasaran / gambaran riset dosen: PDF atau DOCX (maks MAX_PDF_MB, default 4 MB).
+ * Mengembalikan null bila tidak ada berkas yang dipilih (opsional).
+ */
+export async function readVacancyDraftUpload(
+  value: FormDataEntryValue | null,
+  label = "Draft kasaran riset",
+): Promise<{ bytes: Buffer; ext: "pdf" | "docx"; originalName: string } | null> {
+  if (!(value instanceof File) || value.size === 0) return null;
+  if (value.size > MAX_PDF_BYTES) {
+    throw new UploadError(`${label} melebihi batas ${MAX_PDF_MB} MB.`);
+  }
+  const lower = value.name.toLowerCase();
+  if (!lower.endsWith(".pdf") && !lower.endsWith(".docx")) {
+    throw new UploadError(`${label} harus berformat .PDF atau .DOCX.`);
+  }
+  const bytes = Buffer.from(await value.arrayBuffer());
+  const detected = sniff(bytes);
+  if (detected !== "pdf" && detected !== "docx") {
+    throw new UploadError(`${label} bukan dokumen PDF atau DOCX yang valid.`);
+  }
+  if ((lower.endsWith(".pdf") && detected !== "pdf") || (lower.endsWith(".docx") && detected !== "docx")) {
+    throw new UploadError(`Isi berkas ${label.toLowerCase()} tidak sesuai dengan ekstensinya.`);
+  }
+  return {
+    bytes,
+    ext: detected,
+    originalName: sanitizeDisplayFilename(value.name, `Draft_Riset.${detected}`),
+  };
 }
 
 /**
@@ -124,7 +174,7 @@ export async function readEvidenceUpload(
   if (!/\.(pdf|png|jpe?g)$/.test(name)) throw new UploadError(`${label} harus berformat JPG, PNG, atau PDF.`);
   const bytes = Buffer.from(await value.arrayBuffer());
   const ext = sniff(bytes);
-  if (!ext) throw new UploadError(`${label} bukan gambar JPG/PNG atau PDF yang valid.`);
+  if (!ext || ext === "docx") throw new UploadError(`${label} bukan gambar JPG/PNG atau PDF yang valid.`);
   if (ext !== "pdf" && bytes.length > MAX_IMAGE_BYTES) {
     throw new UploadError(`Gambar ${label.toLowerCase()} melebihi batas 2 MB.`);
   }
@@ -132,7 +182,7 @@ export async function readEvidenceUpload(
 }
 
 export function extOfKey(key: string): StoredExt | null {
-  const m = key.match(/\.(pdf|png|jpg)$/);
+  const m = key.match(/\.(pdf|png|jpg|docx)$/);
   return m ? (m[1] as StoredExt) : null;
 }
 
