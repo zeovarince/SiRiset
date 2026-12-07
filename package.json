@@ -5,7 +5,7 @@
   "description": "Sistem Informasi MBKM Riset Terpadu Teknik Informatika UTM",
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "prisma generate && next build",
+    "build": "prisma generate && node scripts/sync-db-on-deploy.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
